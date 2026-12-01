@@ -14,7 +14,7 @@ import Link from "next/link";
 import { ReportDisclaimer } from "@/components/legal/report-disclaimer";
 import { DroneOfferCard } from "@/components/drone/drone-offer-card";
 import { offersDroneSurvey } from "@/lib/droneOffer";
-import { DRONE_REPORT_LABEL } from "@/lib/droneSurveyView";
+import { DRONE_REPORT_LABEL, contextHeadings } from "@/lib/droneSurveyView";
 
 function ScoreGauge({ score }: { score: number }) {
   const colour =
@@ -172,10 +172,10 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
           shown only when the customer actually filled something in */}
       {(survey.notes || roofContextLines.length > 0) && (
         <div className="bg-white border rounded-xl px-5 py-4 mb-6">
-          <h2 className="font-semibold text-gray-900 mb-3">What you told us</h2>
+          <h2 className="font-semibold text-gray-900 mb-3">{contextHeadings(survey.type === "drone_capture").section}</h2>
           {survey.notes && (
             <div className="mb-3">
-              <p className="text-xs font-medium text-gray-500 mb-1">Concerns you mentioned</p>
+              <p className="text-xs font-medium text-gray-500 mb-1">{contextHeadings(survey.type === "drone_capture").notes}</p>
               <p className="text-sm text-gray-700">{survey.notes}</p>
             </div>
           )}

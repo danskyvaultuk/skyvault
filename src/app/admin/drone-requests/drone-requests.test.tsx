@@ -39,7 +39,8 @@ beforeEach(() => {
   ]);
   mockSurvey.mockReset().mockResolvedValue({
     id: "survey-9", status: "draft", droneJob: JOB, property: { address: "1 Fore Street", postcode: "TQ9 5RP" },
-    customer: { name: "Sam", email: "sam@example.com" }, images: [{ id: "img-1", s3Key: "k1" }], report: null,
+    customer: { name: "Sam", email: "sam@example.com" }, images: [{ id: "img-1", s3Key: "k1", roofParts: ["chimney"], aspect: null }], report: null,
+    notes: "Rear valley lead split", roofContext: { material: "slate" },
   });
 });
 
@@ -70,7 +71,7 @@ describe("Drone request page (BL-088 / SPEC-035 C3)", () => {
     expect(html).toContain("up to 50 MB each · up to 20 photos");
     expect(html).toContain("Run analysis (1 photo)");
     expect(html).toContain("Cancel request");
-    expect(html).toMatch(/>Remove</);
+    expect(html).toContain("tap a photo to label what it shows and which way it faces, or to remove it");
   });
 
   it("offers nothing to do once the request is cancelled", async () => {
@@ -78,7 +79,9 @@ describe("Drone request page (BL-088 / SPEC-035 C3)", () => {
     const html = await render();
     expect(html).not.toContain("Run analysis");
     expect(html).not.toContain("Cancel request");
-    expect(html).not.toMatch(/>Remove</);
+    expect(html).not.toMatch(/remove/i);
+    expect(html).not.toContain("Surveyor&#x27;s site notes");
+    expect(html).not.toContain("Roof details");
   });
 });
 
@@ -92,5 +95,30 @@ describe("Drone request wording (BL-088 / SPEC-035 C2, C4)", () => {
     expect(areaLabel("not_checked", null)).toBe("AREA NOT CHECKED");
     expect(isOpenRequest("images_uploaded")).toBe(true);
     expect(isOpenRequest("complete")).toBe(false);
+  });
+});
+
+describe("Drone request page — the surveyor's context (BL-088 / SPEC-036 A1, A2)", () => {
+  const render = async () => renderToStaticMarkup((await RequestPage({ params: Promise.resolve({ id: "survey-9" }) })) as ReactElement);
+
+  it("offers the roof questions, the photo labels and a 2,000-character site notes box starting with the saved notes", async () => {
+    const html = await render();
+    expect(html).toContain("Surveyor&#x27;s site notes");
+    expect(html).toMatch(/<textarea[^>]*id="surveyor-notes"[^>]*maxLength="2000"[^>]*>Rear valley lead split<\/textarea>/);
+    // Saved roof answers show as added, with Edit (A2).
+    expect(html).toContain("Roof details added");
+    expect(html).toContain("Chimney");
+  });
+
+  it("asks the roof questions when none are saved yet", async () => {
+    mockSurvey.mockResolvedValue({ ...(await mockSurvey()), roofContext: null });
+    expect(await render()).toContain("Tell us about the roof");
+  });
+
+  it("offers none of them once the survey has left draft", async () => {
+    mockSurvey.mockResolvedValue({ ...(await mockSurvey()), status: "analysing" });
+    const html = await render();
+    expect(html).not.toContain("surveyor-notes");
+    expect(html).not.toContain("Roof details");
   });
 });

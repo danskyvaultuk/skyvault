@@ -42,3 +42,30 @@ describe("the drone label (BL-088 / SPEC-035 D2)", () => {
     expect(web).toContain("{DRONE_REPORT_LABEL}");
   });
 });
+
+describe("the context section's headings (BL-088 / SPEC-036 D1)", () => {
+  const withNotes = (isDrone: boolean) =>
+    textOf(ReportDocument({ analysis: ANALYSIS, address: "1 Fore Street", postcode: "TQ9 5RP", generatedAt: "1 December 2026", imageBase64s: [], customerNotes: "Rear valley lead split", isDrone }));
+
+  it("are the surveyor's on a drone survey's PDF", () => {
+    const text = withNotes(true);
+    expect(text).toContain("From our drone survey");
+    expect(text).toContain("Surveyor's site notes");
+    expect(text).not.toContain("What you told us");
+    expect(text).not.toContain("Concerns you mentioned");
+  });
+
+  it("stay the customer's on a customer's survey's PDF", () => {
+    const text = withNotes(false);
+    expect(text).toContain("What you told us");
+    expect(text).toContain("Concerns you mentioned");
+    expect(text).not.toContain("Surveyor's site notes");
+  });
+
+  it("follow the survey's type on the web report", () => {
+    const web = readFileSync("src/app/(customer)/surveys/[id]/report/page.tsx", "utf8");
+    expect(web).toContain('{contextHeadings(survey.type === "drone_capture").section}');
+    expect(web).toContain('{contextHeadings(survey.type === "drone_capture").notes}');
+    expect(web).not.toContain(">What you told us<");
+  });
+});

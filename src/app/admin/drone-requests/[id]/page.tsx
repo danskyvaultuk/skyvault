@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getPresignedReadUrl } from "@/lib/r2";
 import { adminStatusLabel, areaLabel, isOpenRequest } from "@/lib/droneRequestStatus";
 import { DroneRequestActions } from "./drone-request-actions";
+import type { RoofContext } from "@/lib/roofContext";
 
 // One drone request (BL-088 / SPEC-035 C3): the customer's details, the drone
 // photos, and the owner's actions.
@@ -19,7 +20,7 @@ export default async function DroneRequestPage({ params }: { params: Promise<{ i
       droneJob: true,
       property: { select: { address: true, postcode: true } },
       customer: { select: { name: true, email: true } },
-      images: { orderBy: { sortOrder: "asc" }, select: { id: true, s3Key: true } },
+      images: { orderBy: { sortOrder: "asc" }, select: { id: true, s3Key: true, roofParts: true, aspect: true } },
       report: { select: { id: true } },
     },
   });
@@ -67,7 +68,10 @@ export default async function DroneRequestPage({ params }: { params: Promise<{ i
 
       <DroneRequestActions
         surveyId={survey.id}
-        photos={survey.images.map((img, i) => ({ id: img.id, url: thumbs[i] }))}
+        postcode={survey.property.postcode}
+        photos={survey.images.map((img, i) => ({ id: img.id, url: thumbs[i], roofParts: img.roofParts, aspect: img.aspect }))}
+        roofContext={survey.roofContext as RoofContext | null}
+        notes={survey.notes}
         canWork={open && survey.status === "draft"}
         canCancel={open}
       />
