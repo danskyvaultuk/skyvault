@@ -34,7 +34,7 @@ export class DroneAreaCheck {
       return { kind: "not-checked" };
     }
     if (outcome.kind !== "found") return { kind: "not-checked" };
-    const district = outcome.addresses.find((a) => a.district.trim() !== "")?.district.trim();
+    const district = outcome.addresses.map((a) => (a.district ?? "").trim()).find((d) => d !== "");
     if (!district) return { kind: "not-checked" };
     const covered = coveredDistrict(district);
     return covered ? { kind: "in-area", district: covered } : { kind: "out-of-area", district };

@@ -4,7 +4,7 @@
 import { z } from "zod";
 
 /** `district` is the council district or unitary authority, e.g. "South Hams" (BL-088); empty when not given. */
-export type FoundAddress = { address: string; town: string; postcode: string; district: string };
+export type FoundAddress = { address: string; town: string; postcode: string; district?: string };
 
 export type LookupOutcome =
   | { kind: "found"; addresses: FoundAddress[] }
