@@ -122,3 +122,19 @@ describe("Drone request page — the surveyor's context (BL-088 / SPEC-036 A1, A
     expect(html).not.toContain("Roof details");
   });
 });
+
+describe("Drone request page — what was saved is shown again on reopening (BL-088 / SPEC-036 A2)", () => {
+  const render = async () => renderToStaticMarkup((await RequestPage({ params: Promise.resolve({ id: "survey-9" }) })) as ReactElement);
+
+  it("shows each photo's saved roof parts and slope direction, the saved notes, and the saved roof answers", async () => {
+    mockSurvey.mockResolvedValue({
+      ...(await mockSurvey()),
+      images: [{ id: "img-1", s3Key: "k1", roofParts: ["chimney", "flashing"], aspect: "north" }],
+    });
+    const html = await render();
+    expect(html).toMatch(/>Chimney, Flashing</);
+    expect(html).toMatch(/>N</);
+    expect(html).toContain(">Rear valley lead split</textarea>");
+    expect(html).toContain("Roof details added");
+  });
+});

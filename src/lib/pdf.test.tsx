@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ReactElement, ReactNode } from "react";
 import { readFileSync } from "node:fs";
 import { ReportDocument } from "./pdf";
-import { DRONE_REPORT_LABEL } from "./droneSurveyView";
+import { DRONE_REPORT_LABEL, contextHeadings } from "./droneSurveyView";
 import type { ReportAnalysis } from "./claude";
 
 // A drone survey's report says so, in the PDF and on the web (BL-088 / SPEC-035 D2).
@@ -67,5 +67,13 @@ describe("the context section's headings (BL-088 / SPEC-036 D1)", () => {
     expect(web).toContain('{contextHeadings(survey.type === "drone_capture").section}');
     expect(web).toContain('{contextHeadings(survey.type === "drone_capture").notes}');
     expect(web).not.toContain(">What you told us<");
+  });
+});
+
+describe("contextHeadings, used by the web report and the PDF (BL-088 / SPEC-036 D1)", () => {
+  it("gives a drone survey the surveyor's headings and a customer's survey its own", () => {
+    expect(contextHeadings(true)).toEqual({ section: "From our drone survey", notes: "Surveyor's site notes" });
+    expect(contextHeadings(false)).toEqual({ section: "What you told us", notes: "Concerns you mentioned" });
+    expect(contextHeadings(undefined)).toEqual({ section: "What you told us", notes: "Concerns you mentioned" });
   });
 });
