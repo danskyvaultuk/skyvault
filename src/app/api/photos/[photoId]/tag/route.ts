@@ -17,10 +17,16 @@ async function authorizeImage(photoId: string): Promise<AuthResult> {
   });
   if (!image) return { ok: false, error: NextResponse.json({ error: "Not found" }, { status: 404 }) };
 
+  const isAdmin = session.user.role === "admin";
+  // A drone survey's photo labels are the surveyor's: an admin only, never the
+  // customer or a marketplace operator (BL-088 / SPEC-036 B2).
+  if (image.survey.type === "drone_capture" && !isAdmin) {
+    return { ok: false, error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
+  }
+  // Any other survey, exactly as before: its owner, its assigned operator, or an admin.
   const isOwner = image.survey.customerId === session.user.id;
-  const isOperator =
-    session.user.role === "drone" && image.survey.droneJob?.operatorId === session.user.id;
-  if (!isOwner && !isOperator && session.user.role !== "admin") {
+  const isOperator = session.user.role === "drone" && image.survey.droneJob?.operatorId === session.user.id;
+  if (!isOwner && !isOperator && !isAdmin) {
     return { ok: false, error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
   }
 

@@ -1,18 +1,25 @@
 "use client";
 
-// The owner's work on one drone request (BL-088 / SPEC-035 C3): upload the
-// drone photos, run the analysis, or cancel the request.
+// The owner's work on one drone request (BL-088 / SPEC-035 C3, SPEC-036 A1):
+// upload and label the drone photos, answer the roof questions, write the
+// site notes, run the analysis, or cancel the request.
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ImageUploader } from "@/components/surveys/image-uploader";
 import { photoLimitsFor } from "@/lib/photoLimits";
 import type { SavedPhotoRemoval } from "@/lib/photoRemoval";
-import { RemovePhotoControl } from "@/components/surveys/remove-photo-control";
+import { PhotoTagGrid, type TaggablePhoto } from "@/components/surveys/photo-tag-grid";
+import { RoofContextCard } from "@/components/surveys/roof-context-card";
+import type { RoofContext } from "@/lib/roofContext";
+import { SurveyorNotes } from "./surveyor-notes";
 
 type Props = {
   surveyId: string;
-  /** The saved photos, with signed addresses to show them. */
-  photos: { id: string; url: string }[];
+  postcode: string;
+  /** The saved photos, with signed addresses to show them, and their labels. */
+  photos: TaggablePhoto[];
+  roofContext: RoofContext | null;
+  notes: string | null;
   /** The survey is a draft and its request is open: photos may be added and the analysis run. */
   canWork: boolean;
   canCancel: boolean;
@@ -20,7 +27,7 @@ type Props = {
 
 const BUTTON = "min-h-[44px] px-4 rounded-lg text-sm font-medium disabled:opacity-50";
 
-export function DroneRequestActions({ surveyId, photos, canWork, canCancel }: Props) {
+export function DroneRequestActions({ surveyId, postcode, photos, roofContext, notes, canWork, canCancel }: Props) {
   const photoCount = photos.length;
   const router = useRouter();
   const [busy, setBusy] = useState<"analyse" | "cancel" | null>(null);
@@ -52,19 +59,22 @@ export function DroneRequestActions({ surveyId, photos, canWork, canCancel }: Pr
 
   return (
     <div className="space-y-4">
-      {photos.length > 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {photos.map((photo) => (
-            <div key={photo.id}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- a signed storage URL */}
-              <img src={photo.url} alt="" className="aspect-square w-full object-cover rounded-md border" />
-              {canWork && <RemovePhotoControl photoId={photo.id} onRemoved={refresh} />}
-            </div>
-          ))}
-        </div>
-      )}
-      {canWork && (
-        <ImageUploader surveyId={surveyId} onUploadComplete={refresh} removal={removal} limits={photoLimitsFor("drone_capture")} />
+      {canWork ? (
+        <>
+          <PhotoTagGrid photos={photos} removal={{ onRemoved: refresh }} />
+          <ImageUploader surveyId={surveyId} onUploadComplete={refresh} removal={removal} limits={photoLimitsFor("drone_capture")} />
+          <RoofContextCard surveyId={surveyId} postcode={postcode} initial={roofContext} />
+          <SurveyorNotes surveyId={surveyId} initial={notes} />
+        </>
+      ) : (
+        photos.length > 0 && (
+          <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+            {photos.map((photo) => (
+              // eslint-disable-next-line @next/next/no-img-element -- a signed storage URL
+              <img key={photo.id} src={photo.url} alt="" className="aspect-square w-full object-cover rounded-md border" />
+            ))}
+          </div>
+        )
       )}
       <div className="flex flex-wrap gap-3">
         {canWork && (

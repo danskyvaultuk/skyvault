@@ -89,7 +89,15 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const update = surveyUpdate(await req.json(), survey);
+  const body = (await req.json()) as PatchBody;
+  // A drone survey's notes and roof answers are the surveyor's: only an admin
+  // changes them (BL-088 / SPEC-036 B1).
+  const changesContext = body.notes !== undefined || body.roofContext !== undefined;
+  if (survey.type === "drone_capture" && changesContext && session.user.role !== "admin") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const update = surveyUpdate(body, survey);
   if ("error" in update) return NextResponse.json({ error: update.error }, { status: 400 });
   const data = update.data;
 

@@ -43,3 +43,13 @@ export function droneDraftLabel(job: Job | null): string {
 
 /** The label on a drone survey's report, web and PDF (SPEC-035 D2). */
 export const DRONE_REPORT_LABEL = "Photos taken by drone by SkyVault";
+
+/**
+ * The report's headings for the context given before analysis (SPEC-036 D1):
+ * on a drone survey it came from SkyVault's surveyor, not from the customer.
+ */
+export function contextHeadings(isDrone: boolean | undefined): { section: string; notes: string } {
+  return isDrone
+    ? { section: "From our drone survey", notes: "Surveyor's site notes" }
+    : { section: "What you told us", notes: "Concerns you mentioned" };
+}

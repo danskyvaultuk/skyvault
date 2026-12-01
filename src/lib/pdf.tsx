@@ -1,6 +1,6 @@
 import { Document, Page, Text, View, StyleSheet, renderToBuffer, Image } from "@react-pdf/renderer";
 import { PDF_FOOTER_LINE, REPORT_DISCLAIMER, TERMS_REFERENCE } from "@/content/legal/disclaimer";
-import { DRONE_REPORT_LABEL } from "@/lib/droneSurveyView";
+import { DRONE_REPORT_LABEL, contextHeadings } from "@/lib/droneSurveyView";
 import React from "react";
 import type { ReportAnalysis } from "./claude";
 import { roofContextSummaryLines, type RoofContext } from "./roofContext";
@@ -220,11 +220,11 @@ export function ReportDocument({
         {/* What the customer told us — concerns + roof Q&A, both optional */}
         {hasCustomerInfo && (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>What you told us</Text>
+            <Text style={styles.sectionTitle}>{contextHeadings(isDrone).section}</Text>
             {customerNotes && (
               <View style={{ marginBottom: 8 }}>
                 <Text style={{ fontSize: 9, fontFamily: "Helvetica-Bold", color: "#4b5563", marginBottom: 2 }}>
-                  Concerns you mentioned
+                  {contextHeadings(isDrone).notes}
                 </Text>
                 <Text style={{ fontSize: 10, color: "#374151", lineHeight: 1.4 }}>{customerNotes}</Text>
               </View>
