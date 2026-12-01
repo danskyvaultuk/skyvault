@@ -22,14 +22,16 @@ async function readStoredFile(s3Key: string): Promise<Buffer | null> {
   }
 }
 
-export async function checkUploadedPhoto(surveyId: string, s3Key: string): Promise<UploadCheck> {
+/** `maxBytes` is the survey's own limit (BL-088 / SPEC-035 C5): larger for a drone survey. */
+export async function checkUploadedPhoto(surveyId: string, s3Key: string, maxBytes: number = MAX_PHOTO_BYTES): Promise<UploadCheck> {
   const bytes = await readStoredFile(s3Key);
   if (!bytes) return { kind: "saved", validation: { validationStatus: "pending", validationNotes: null } };
 
   // The size the browser declared is not trusted: the stored file is measured (BL-066 / SPEC-021 C1).
-  if (bytes.length > MAX_PHOTO_BYTES) {
+  if (bytes.length > maxBytes) {
     console.warn("[photo-quality] rejected", JSON.stringify({ surveyId, s3Key, reason: "too-large", bytes: bytes.length }));
-    return { kind: "rejected", reason: "too-large", guidance: PHOTO_GUIDANCE["too-large"] };
+    const guidance = maxBytes === MAX_PHOTO_BYTES ? PHOTO_GUIDANCE["too-large"] : `This photo is over ${Math.round(maxBytes / (1024 * 1024))} MB. Please upload a smaller copy of it.`;
+    return { kind: "rejected", reason: "too-large", guidance };
   }
 
   const limits = photoQualityLimits({

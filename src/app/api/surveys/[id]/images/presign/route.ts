@@ -4,14 +4,14 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getPresignedUploadUrl } from "@/lib/r2";
 import { issuePhotoKey } from "@/lib/photoKeys";
+import { mayUpload, photoLimitsFor } from "@/lib/photoLimits";
 
 const ALLOWED_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
-const MAX_IMAGES = 10;
 
 const schema = z.object({
   filename: z.string(),
   contentType: z.string(),
-  sizeBytes: z.number().max(20 * 1024 * 1024),
+  sizeBytes: z.number(),
 });
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -26,16 +26,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   if (!survey) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const isOwner = survey.customerId === session.user.id;
-  const isOperator =
-    session.user.role === "drone" &&
-    survey.droneJob?.operatorId === session.user.id;
-  if (!isOwner && !isOperator && session.user.role !== "admin") {
+  // Who may add photos, how many and how large, by survey type (BL-088 / SPEC-035 C5).
+  if (!mayUpload(survey, session.user)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-
-  if (survey._count.images >= MAX_IMAGES) {
-    return NextResponse.json({ error: "Maximum 10 images per survey" }, { status: 400 });
+  const limits = photoLimitsFor(survey.type);
+  if (survey._count.images >= limits.maxPhotos) {
+    return NextResponse.json({ error: `Maximum ${limits.maxPhotos} images per survey` }, { status: 400 });
   }
 
   const body = await req.json();
@@ -43,6 +40,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
 
   const { filename, contentType, sizeBytes } = parsed.data;
+  if (sizeBytes > limits.maxBytes) {
+    return NextResponse.json({ error: `Photos must be ${Math.round(limits.maxBytes / (1024 * 1024))} MB or smaller` }, { status: 400 });
+  }
 
   if (!ALLOWED_TYPES.includes(contentType)) {
     return NextResponse.json({ error: "Only JPEG, PNG and WebP images are allowed" }, { status: 400 });

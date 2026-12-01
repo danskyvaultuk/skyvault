@@ -63,3 +63,14 @@ describe("ImageUploader camera choice (BL-086 / SPEC-034 Part A)", () => {
     expect(source).toContain("addFiles(Array.from(e.dataTransfer.files)");
   });
 });
+
+describe("ImageUploader help text follows the survey's limits (BL-088 / SPEC-035 C5)", () => {
+  it("says 20 MB and 10 photos for a customer's survey", () => {
+    expect(renderToStaticMarkup(<ImageUploader surveyId="s1" />)).toContain("up to 20 MB each · up to 10 photos");
+  });
+
+  it("says 50 MB and 20 photos for a drone survey", () => {
+    const html = renderToStaticMarkup(<ImageUploader surveyId="s1" limits={{ maxPhotos: 20, maxBytes: 50 * 1024 * 1024 }} />);
+    expect(html).toContain("up to 50 MB each · up to 20 photos");
+  });
+});

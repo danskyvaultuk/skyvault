@@ -123,6 +123,13 @@ export async function runAnalysisPipeline(surveyId: string) {
         where: { id: surveyId },
         data: { status: "complete" },
       });
+      // A drone survey's job is complete with it (BL-088 / SPEC-035 C4).
+      if (survey.type === "drone_capture") {
+        await tx.droneJob.updateMany({
+          where: { surveyId, status: { not: "cancelled" } },
+          data: { status: "complete", completedAt: new Date() },
+        });
+      }
       return created;
     });
 

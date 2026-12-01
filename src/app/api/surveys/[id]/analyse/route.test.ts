@@ -197,3 +197,18 @@ describe("POST /api/surveys/[id]/analyse — an analysis that stopped (BL-066 / 
     expect(mockPipeline).not.toHaveBeenCalled();
   });
 });
+
+describe("POST /api/surveys/[id]/analyse — drone surveys (BL-088 / SPEC-035 C3)", () => {
+  it("refuses the customer analysing their own drone survey", async () => {
+    mockSurveyFindUnique.mockResolvedValue(survey({ type: "drone_capture" }));
+    expect((await analyse()).status).toBe(403);
+    expect(mockSurveyUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it("lets an admin analyse a drone survey", async () => {
+    mockAuth.mockResolvedValue({ user: { id: "admin-1", role: "admin" } });
+    mockSurveyFindUnique.mockResolvedValue(survey({ type: "drone_capture" }));
+    expect((await analyse()).status).toBeLessThan(300);
+    expect(mockSurveyUpdateMany).toHaveBeenCalled();
+  });
+});
