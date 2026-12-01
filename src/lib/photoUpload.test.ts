@@ -29,7 +29,7 @@ describe("uploadPhoto (BL-078 / SPEC-027 A3)", () => {
       { surveyId: "s1", file: FILE, roofParts: ["side"], onProgress: (p) => progress.push(p) },
       { fetch: fetchImpl, put: putOk }
     );
-    expect(outcome).toEqual({ kind: "done", s3Key: "surveys/s1/images/a.jpg" });
+    expect(outcome).toEqual({ kind: "done", s3Key: "surveys/s1/images/a.jpg", photoId: "img-1" });
     expect(progress).toEqual([50, 100]);
     const registered = JSON.parse(fetchImpl.mock.calls[1][1].body);
     expect(registered).toMatchObject({ s3Key: "surveys/s1/images/a.jpg", roofParts: ["side"], sizeBytes: FILE.size });
@@ -62,5 +62,13 @@ describe("uploadPhoto (BL-078 / SPEC-027 A3)", () => {
   it("treats a server error while registering as failed", async () => {
     const outcome = await uploadPhoto({ surveyId: "s1", file: FILE, onProgress: () => {} }, { fetch: server(json(500, {})), put: putOk });
     expect(outcome.kind).toBe("failed");
+  });
+});
+
+describe("uploadPhoto — the saved photo's id (BL-086 / SPEC-034 B4)", () => {
+  it("leaves the id out when the server's answer has none", async () => {
+    const fetchImpl = server(json(201, {}));
+    const outcome = await uploadPhoto({ surveyId: "s1", file: FILE, onProgress: () => {} }, { fetch: fetchImpl, put: putOk });
+    expect(outcome).toEqual({ kind: "done", s3Key: "surveys/s1/images/a.jpg" });
   });
 });

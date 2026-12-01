@@ -9,7 +9,8 @@ import { useRef, useCallback } from "react";
 import { useUpload } from "@/hooks/use-upload";
 import { cn } from "@/lib/utils";
 import type { RoofPart } from "@/lib/photoTag";
-import { UploadFileList } from "@/components/surveys/upload-file-list";
+import { UploadFileList, visibleUploads } from "@/components/surveys/upload-file-list";
+import type { SavedPhotoRemoval } from "@/lib/photoRemoval";
 
 interface Props {
   surveyId: string;
@@ -18,6 +19,8 @@ interface Props {
   roofParts?: readonly RoofPart[];
   /** A smaller area, for use inside a checklist item. */
   compact?: boolean;
+  /** Present while saved photos may be removed (BL-086 / SPEC-034 B1, B4). */
+  removal?: SavedPhotoRemoval;
 }
 
 export const TAKE_PHOTO_LABEL = "Take a photo";
@@ -25,8 +28,10 @@ export const CHOOSE_PHOTOS_LABEL = "Choose photos";
 const ACCEPTED_TYPES = "image/jpeg,image/png,image/webp";
 const CHOICE = "flex-1 min-h-[44px] rounded-xl font-medium transition";
 
-export function ImageUploader({ surveyId, onUploadComplete, roofParts, compact = false }: Props) {
-  const { files, addFiles, retry, removeFile, doneCount } = useUpload(surveyId, roofParts, onUploadComplete);
+export function ImageUploader({ surveyId, onUploadComplete, roofParts, compact = false, removal }: Props) {
+  const { files, addFiles, retry, removeFile } = useUpload(surveyId, roofParts, onUploadComplete);
+  // A photo removed anywhere on the page no longer counts as uploaded here (SPEC-034 B4).
+  const doneCount = visibleUploads(files, removal?.savedPhotoIds).filter((f) => f.status === "done").length;
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
 
@@ -72,7 +77,7 @@ export function ImageUploader({ surveyId, onUploadComplete, roofParts, compact =
       <input ref={cameraRef} type="file" accept={ACCEPTED_TYPES} capture="environment" className="hidden" onChange={handleFileChange} />
       <input ref={galleryRef} type="file" accept={ACCEPTED_TYPES} multiple className="hidden" onChange={handleFileChange} />
 
-      <UploadFileList files={files} onRetry={retry} onRemove={removeFile} />
+      <UploadFileList files={files} onRetry={retry} onRemove={removeFile} removal={removal} />
 
       {doneCount >= 1 && (
         <p className="text-sm text-green-600 font-medium text-center">

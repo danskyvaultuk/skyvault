@@ -6,7 +6,7 @@
 import type { RoofPart } from "@/lib/photoTag";
 
 export type UploadOutcome =
-  | { kind: "done"; s3Key: string }
+  | { kind: "done"; s3Key: string; photoId?: string }
   | { kind: "refused"; message: string }
   | { kind: "failed"; message: string };
 
@@ -46,7 +46,11 @@ async function register(req: Request, s3Key: string, deps: Deps): Promise<Upload
       ...(req.roofParts?.length ? { roofParts: req.roofParts } : {}),
     }),
   });
-  if (res.ok) return { kind: "done", s3Key };
+  if (res.ok) {
+    // The saved photo's id lets it be removed later (BL-086 / SPEC-034 B4).
+    const saved = (await res.json().catch(() => ({}))) as { id?: unknown };
+    return typeof saved.id === "string" ? { kind: "done", s3Key, photoId: saved.id } : { kind: "done", s3Key };
+  }
   if (res.status >= 500) return { kind: "failed", message: "Something went wrong saving this photo. Tap Retry." };
   const body = (await res.json().catch(() => ({}))) as { guidance?: string; error?: string };
   return { kind: "refused", message: body.guidance ?? body.error ?? "This photo couldn't be added." };

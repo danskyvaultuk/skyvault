@@ -116,3 +116,24 @@ describe("UploadSession (BL-078 / SPEC-027 Part A)", () => {
     unsubscribe();
   });
 });
+
+describe("UploadSession — saved photo ids (BL-086 / SPEC-034 B4)", () => {
+  it("keeps the saved photo's id on an uploaded entry", async () => {
+    const { upload, calls } = controlledUploader();
+    const { s } = session(upload);
+    s.add([photo("a.jpg")]);
+    calls[0].settle({ kind: "done", s3Key: "k1", photoId: "img-7" });
+    await tick();
+    expect(s.getSnapshot()[0]).toMatchObject({ status: "done", photoId: "img-7" });
+  });
+
+  it("removes an uploaded entry once its photo has been removed", async () => {
+    const { upload, calls } = controlledUploader();
+    const { s } = session(upload);
+    s.add([photo("a.jpg")]);
+    calls[0].settle({ kind: "done", s3Key: "k1", photoId: "img-7" });
+    await tick();
+    s.remove(s.getSnapshot()[0].id);
+    expect(s.getSnapshot()).toEqual([]);
+  });
+});
