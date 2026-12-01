@@ -2,6 +2,7 @@
 
 import { ImageUploader } from "@/components/surveys/image-uploader";
 import { cn } from "@/lib/utils";
+import type { SavedPhotoRemoval } from "@/lib/photoRemoval";
 import { checklistSummary, type ChecklistId, type ChecklistItemStatus } from "@/lib/photoChecklist";
 
 interface Props {
@@ -9,6 +10,8 @@ interface Props {
   status: ChecklistItemStatus[];
   onToggleNotApplicable: (id: ChecklistId) => void;
   onUploadComplete: () => void;
+  /** Present while saved photos may be removed (BL-086 / SPEC-034 B1, B4). */
+  removal?: SavedPhotoRemoval;
 }
 
 const STATE_BADGE = {
@@ -18,7 +21,7 @@ const STATE_BADGE = {
 } as const;
 
 function ChecklistRow({
-  entry, surveyId, onToggleNotApplicable, onUploadComplete,
+  entry, surveyId, onToggleNotApplicable, onUploadComplete, removal,
 }: { entry: ChecklistItemStatus } & Omit<Props, "status">) {
   const { item, state } = entry;
   const badge = STATE_BADGE[state];
@@ -32,7 +35,7 @@ function ChecklistRow({
         <span className={cn("text-xs font-medium px-2 py-0.5 rounded-full shrink-0", badge.colour)}>{badge.text}</span>
       </div>
       {state !== "not-applicable" && (
-        <ImageUploader surveyId={surveyId} roofParts={item.roofParts} compact onUploadComplete={onUploadComplete} />
+        <ImageUploader surveyId={surveyId} roofParts={item.roofParts} compact onUploadComplete={onUploadComplete} removal={removal} />
       )}
       {state !== "done" && (
         <button
@@ -50,7 +53,7 @@ function ChecklistRow({
 // The guided self-upload checklist (BL-021): one labelled upload area per shot
 // the analysis needs, then anything else. Missing shots warn; they never block.
 export function PhotoChecklist(props: Props) {
-  const { status, surveyId, onUploadComplete } = props;
+  const { status, surveyId, onUploadComplete, removal } = props;
   return (
     <div className="space-y-3">
       <p className="text-sm font-medium text-gray-700">{checklistSummary(status)}</p>
@@ -60,7 +63,7 @@ export function PhotoChecklist(props: Props) {
       <div className="bg-white border rounded-xl px-4 py-4">
         <p className="font-medium text-gray-900">Anything else</p>
         <p className="text-sm text-gray-500 mb-3">Close-ups of any damage or areas you&apos;re worried about.</p>
-        <ImageUploader surveyId={surveyId} compact onUploadComplete={onUploadComplete} />
+        <ImageUploader surveyId={surveyId} compact onUploadComplete={onUploadComplete} removal={removal} />
       </div>
     </div>
   );

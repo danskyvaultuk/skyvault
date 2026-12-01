@@ -29,6 +29,5 @@ export function useUpload(surveyId: string, roofParts?: readonly RoofPart[], onU
     retry: (id: number) => current.retry(id),
     removeFile: (id: number) => current.remove(id),
     uploading: files.some((f) => f.status === "pending" || f.status === "uploading"),
-    doneCount: files.filter((f) => f.status === "done").length,
   };
 }

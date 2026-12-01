@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { UploadFileList } from "./upload-file-list";
+import { UploadFileList, visibleUploads } from "./upload-file-list";
 import type { UploadEntry } from "@/lib/uploadSession";
 
 const entry = (over: Partial<UploadEntry>): UploadEntry => ({
@@ -48,5 +48,36 @@ describe("UploadFileList (BL-078 / SPEC-027 B1, E1, E2)", () => {
   it("E1/E2: the remove control is labelled and at least 44px", () => {
     const html = render([entry({ status: "failed" })]);
     expect(html).toMatch(/<button[^>]*aria-label="Remove photo"[^>]*class="[^"]*min-h-\[44px\][^"]*min-w-\[44px\]/);
+  });
+});
+
+describe("UploadFileList — removing a saved photo (BL-086 / SPEC-034 B1, B4)", () => {
+  const saved = entry({ status: "done", photoId: "img-1" });
+  const withRemoval = (files: UploadEntry[], ids: string[]) =>
+    renderToStaticMarkup(
+      <UploadFileList files={files} onRetry={() => {}} onRemove={() => {}} removal={{ savedPhotoIds: new Set(ids), onRemoved: () => {} }} />
+    );
+
+  it("B1: an uploaded photo offers Remove while removal is allowed", () => {
+    expect(withRemoval([saved], ["img-1"])).toMatch(/<button[^>]*>Remove<\/button>/);
+  });
+
+  it("B1: an uploaded photo offers no Remove once the survey has left draft", () => {
+    expect(render([saved])).not.toMatch(/>Remove</);
+  });
+
+  it("B4: hides an uploaded photo once it is no longer saved", () => {
+    expect(withRemoval([saved], [])).toBe("");
+    expect(visibleUploads([saved], new Set())).toEqual([]);
+  });
+
+  it("B4: keeps photos still uploading, failed or refused, and saved ones", () => {
+    const files = [entry({ id: 2, status: "uploading" }), entry({ id: 3, status: "failed" }), saved];
+    expect(visibleUploads(files, new Set(["img-1"]))).toEqual(files);
+    expect(visibleUploads(files, new Set()).map((e) => e.id)).toEqual([2, 3]);
+  });
+
+  it("B4: with no removal information, shows every row as before", () => {
+    expect(visibleUploads([saved], undefined)).toEqual([saved]);
   });
 });

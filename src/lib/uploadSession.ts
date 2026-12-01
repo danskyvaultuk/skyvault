@@ -16,6 +16,8 @@ export type UploadEntry = {
   status: UploadStatus;
   progress: number;
   message?: string;
+  /** The saved photo's id, once uploaded (BL-086). */
+  photoId?: string;
 };
 
 type Options = {
@@ -83,7 +85,7 @@ export class UploadSession {
     this.running--;
     if (outcome.kind === "done") {
       this.uploadedThisBatch++;
-      this.update(entry.id, { status: "done", progress: 100 });
+      this.update(entry.id, { status: "done", progress: 100, ...(outcome.photoId ? { photoId: outcome.photoId } : {}) });
     } else {
       this.update(entry.id, { status: outcome.kind, message: outcome.message });
     }

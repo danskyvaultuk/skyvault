@@ -2,11 +2,15 @@
 
 // One upload area (BL-078 / SPEC-027). Choosing photos starts their upload at
 // once, a few at a time; there is no separate upload button.
+// Two choices (BL-086 / SPEC-034 A1): "Take a photo" opens the phone's rear
+// camera (Android offers no camera for a multi-select input; iOS does), and
+// "Choose photos" picks several from the gallery or files.
 import { useRef, useCallback } from "react";
 import { useUpload } from "@/hooks/use-upload";
 import { cn } from "@/lib/utils";
 import type { RoofPart } from "@/lib/photoTag";
-import { UploadFileList } from "@/components/surveys/upload-file-list";
+import { UploadFileList, visibleUploads } from "@/components/surveys/upload-file-list";
+import type { SavedPhotoRemoval } from "@/lib/photoRemoval";
 
 interface Props {
   surveyId: string;
@@ -15,13 +19,21 @@ interface Props {
   roofParts?: readonly RoofPart[];
   /** A smaller area, for use inside a checklist item. */
   compact?: boolean;
+  /** Present while saved photos may be removed (BL-086 / SPEC-034 B1, B4). */
+  removal?: SavedPhotoRemoval;
 }
 
-export const UPLOAD_PROMPT = "Take or choose photos";
+export const TAKE_PHOTO_LABEL = "Take a photo";
+export const CHOOSE_PHOTOS_LABEL = "Choose photos";
+const ACCEPTED_TYPES = "image/jpeg,image/png,image/webp";
+const CHOICE = "flex-1 min-h-[44px] rounded-xl font-medium transition";
 
-export function ImageUploader({ surveyId, onUploadComplete, roofParts, compact = false }: Props) {
-  const { files, addFiles, retry, removeFile, doneCount } = useUpload(surveyId, roofParts, onUploadComplete);
-  const inputRef = useRef<HTMLInputElement>(null);
+export function ImageUploader({ surveyId, onUploadComplete, roofParts, compact = false, removal }: Props) {
+  const { files, addFiles, retry, removeFile } = useUpload(surveyId, roofParts, onUploadComplete);
+  // A photo removed anywhere on the page no longer counts as uploaded here (SPEC-034 B4).
+  const doneCount = visibleUploads(files, removal?.savedPhotoIds).filter((f) => f.status === "done").length;
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const galleryRef = useRef<HTMLInputElement>(null);
 
   const handleDrop = useCallback(
     (e: React.DragEvent) => {
@@ -39,29 +51,33 @@ export function ImageUploader({ surveyId, onUploadComplete, roofParts, compact =
 
   return (
     <div className="space-y-3">
-      <button
-        type="button"
+      <div
         onDrop={handleDrop}
         onDragOver={(e) => e.preventDefault()}
-        onClick={() => inputRef.current?.click()}
-        className={cn(
-          "w-full min-h-[44px] border-2 border-dashed border-gray-300 rounded-xl text-center hover:border-blue-400 hover:bg-blue-50 transition",
-          compact ? "p-4" : "p-8"
-        )}
+        className={cn("w-full border-2 border-dashed border-gray-300 rounded-xl text-center", compact ? "p-3" : "p-6")}
       >
-        <span className="block text-gray-700 font-medium">📷 {UPLOAD_PROMPT}</span>
-        {!compact && <span className="block text-sm text-gray-500 mt-1">JPEG, PNG or WebP · up to 20 MB each · up to 10 photos</span>}
-      </button>
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        multiple
-        className="hidden"
-        onChange={handleFileChange}
-      />
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => cameraRef.current?.click()}
+            className={cn(CHOICE, "bg-blue-700 text-white hover:bg-blue-800", compact ? "px-3 text-sm" : "px-4")}
+          >
+            📷 {TAKE_PHOTO_LABEL}
+          </button>
+          <button
+            type="button"
+            onClick={() => galleryRef.current?.click()}
+            className={cn(CHOICE, "border border-gray-300 text-gray-700 hover:border-blue-400 hover:bg-blue-50", compact ? "px-3 text-sm" : "px-4")}
+          >
+            🖼️ {CHOOSE_PHOTOS_LABEL}
+          </button>
+        </div>
+        {!compact && <span className="block text-sm text-gray-500 mt-2">JPEG, PNG or WebP · up to 20 MB each · up to 10 photos</span>}
+      </div>
+      <input ref={cameraRef} type="file" accept={ACCEPTED_TYPES} capture="environment" className="hidden" onChange={handleFileChange} />
+      <input ref={galleryRef} type="file" accept={ACCEPTED_TYPES} multiple className="hidden" onChange={handleFileChange} />
 
-      <UploadFileList files={files} onRetry={retry} onRemove={removeFile} />
+      <UploadFileList files={files} onRetry={retry} onRemove={removeFile} removal={removal} />
 
       {doneCount >= 1 && (
         <p className="text-sm text-green-600 font-medium text-center">

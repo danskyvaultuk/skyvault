@@ -6,6 +6,7 @@ import {
   ROOF_PARTS, ROOF_PART_LABELS, ASPECTS, ASPECT_LABELS,
   type RoofPart, type Aspect,
 } from "@/lib/photoTag";
+import { RemovePhotoControl } from "@/components/surveys/remove-photo-control";
 
 export interface TaggablePhoto {
   id: string;
@@ -30,11 +31,19 @@ const ASPECT_ABBR: Record<Aspect, string> = { north: "N", south: "S", east: "E",
 
 interface Props {
   photos: TaggablePhoto[];
+  /** Present while photos may be removed, i.e. the survey is a draft (BL-086 / SPEC-034 B1). */
+  removal?: { onRemoved: () => void };
+}
+
+export function gridHint(canRemove: boolean): string {
+  return canRemove
+    ? "Optional — tap a photo to label what it shows and which way it faces, or to remove it."
+    : "Optional — tap a photo to label what it shows and which way it faces.";
 }
 
 const EMPTY_TAG: TagState = { roofParts: [], aspect: null, saving: false, error: false };
 
-export function PhotoTagGrid({ photos }: Props) {
+export function PhotoTagGrid({ photos, removal }: Props) {
   const initial = Object.fromEntries(
     photos.map((p) => [p.id, { roofParts: p.roofParts, aspect: p.aspect, saving: false, error: false }])
   );
@@ -107,9 +116,7 @@ export function PhotoTagGrid({ photos }: Props) {
 
   return (
     <div>
-      <p className="text-sm text-gray-500 mb-3">
-        Optional — tap a photo to label what it shows and which way it faces.
-      </p>
+      <p className="text-sm text-gray-500 mb-3">{gridHint(!!removal)}</p>
 
       <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
         {photos.map((photo) => {
@@ -215,6 +222,18 @@ export function PhotoTagGrid({ photos }: Props) {
                       multiple={false}
                       bare
                     />
+
+                    {removal && (
+                      <div className="mt-5 pt-4 border-t">
+                        <RemovePhotoControl
+                          photoId={photo.id}
+                          onRemoved={() => {
+                            setOpenId(null);
+                            removal.onRemoved();
+                          }}
+                        />
+                      </div>
+                    )}
 
                     <div className="flex items-center gap-3 mt-5">
                       {hasTag && (

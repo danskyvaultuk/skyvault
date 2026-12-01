@@ -107,6 +107,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     return NextResponse.json({ error: check.guidance, reason: check.reason, guidance: check.guidance }, { status: 422 });
   }
 
+  // After a removal the count no longer matches the positions in use, so a new
+  // photo goes after the highest one (BL-086 / SPEC-034 B6).
+  const { _max } = await prisma.image.aggregate({ where: { surveyId }, _max: { sortOrder: true } });
+
   const image = await prisma.image.create({
     data: {
       surveyId,
@@ -115,7 +119,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       originalFilename: parsed.data.originalFilename,
       mimeType: parsed.data.mimeType,
       sizeBytes: parsed.data.sizeBytes,
-      sortOrder: survey._count.images,
+      sortOrder: (_max.sortOrder ?? -1) + 1,
       ...checklistLabel(parsed.data.roofParts),
       ...check.validation,
     },

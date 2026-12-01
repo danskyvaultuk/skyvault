@@ -6,6 +6,7 @@ import { PhotoChecklist } from "@/components/surveys/photo-checklist";
 import { checklistStatus, missingLabels, type ChecklistId } from "@/lib/photoChecklist";
 import { RoofContextCard, type RoofContext } from "@/components/surveys/roof-context-card";
 import { PhotoTagGrid, type TaggablePhoto } from "@/components/surveys/photo-tag-grid";
+import { savedPhotoRemoval } from "@/lib/photoRemoval";
 import { DroneBookingPanel } from "./drone-booking";
 import { journeys } from "@/lib/journeys";
 import { isReportReleased } from "@/lib/reportRelease";
@@ -152,6 +153,9 @@ export default function SurveyPage() {
   const statusInfo = reportHeld
     ? { label: "Report being checked", colour: "bg-amber-100 text-amber-700" }
     : typeLabels[survey.status] ?? typeLabels.draft;
+  // Saved photos can be removed only while the survey is a draft (BL-086 / SPEC-034 B1);
+  // after a removal the survey is fetched again, which updates the checklist (B4).
+  const removal = savedPhotoRemoval(survey.status, survey.images, () => void fetchSurvey());
   const canAnalyse = imageCount >= 1 && (survey.status === "draft" || survey.status === "pending");
   const droneBooked = justBooked || !!survey.droneJob;
 
@@ -275,6 +279,7 @@ export default function SurveyPage() {
                 status={checklistStatus(survey.images, notApplicable)}
                 onToggleNotApplicable={toggleNotApplicable}
                 onUploadComplete={handleUploadComplete}
+                removal={removal}
               />
             </div>
           )}
@@ -287,7 +292,7 @@ export default function SurveyPage() {
                 <span className="w-5 h-5 rounded-full bg-blue-600 text-white text-[11px] font-bold flex items-center justify-center flex-shrink-0">2</span>
                 <h2 className="text-base font-semibold text-gray-900">Tag your photos</h2>
               </div>
-              <PhotoTagGrid photos={survey.images} />
+              <PhotoTagGrid photos={survey.images} removal={removal} />
             </div>
           )}
 

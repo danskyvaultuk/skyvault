@@ -1,4 +1,4 @@
-import { S3Client, PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 // AWS S3 client — credentials come from environment variables set by Terraform output
@@ -53,4 +53,12 @@ export async function uploadBuffer(key: string, body: Buffer, contentType: strin
       ContentType: contentType,
     })
   );
+}
+
+/**
+ * Deletes a stored object, e.g. a photo the customer removed (BL-086). Storage
+ * answers success for a key that is already gone, so a retry is safe.
+ */
+export async function deleteStoredObject(key: string): Promise<void> {
+  await r2.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: key }));
 }
