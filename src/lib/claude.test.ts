@@ -390,12 +390,32 @@ describe("analyzeRoof — the surveyor's site notes (BL-088 / SPEC-036 C1, C2)",
 
   it("tells the AI the surveyor's notes are first-hand expert evidence, weighted above customer notes, with the photos still primary", async () => {
     mockClaudeReturns(VALID_RESPONSE_JSON);
-    await analyzeRoof(["base64img"], ["image/jpeg"]);
+    await analyzeRoof(["base64img"], ["image/jpeg"], "Rear valley lead split", null, null, "surveyor");
     const system = systemOf();
     expect(system).toContain("first-hand observations by SkyVault's own roofing surveyor, made on site during the drone");
     expect(system).toContain("give them more weight than customer");
     expect(system).toContain("The photos remain the primary evidence");
     expect(system).toContain("noted by the surveyor on\nsite rather than seen in a photo");
     expect(system).toContain("given by the customer or, on a drone survey, by\nSkyVault's surveyor");
+  });
+});
+
+describe("analyzeRoof — a customer's survey is instructed exactly as before (BL-088 / SPEC-036 invariant)", () => {
+  it("sends a customer's survey the original instructions, with nothing about surveyors", async () => {
+    mockClaudeReturns(VALID_RESPONSE_JSON);
+    await analyzeRoof(["base64img"], ["image/jpeg"], "Chimney worries me", { material: "slate" });
+    const system = mockCreate.mock.calls[0][0].system as string;
+    expect(system).not.toContain("surveyor_site_notes");
+    expect(system).toContain("If roof context is included, it appears inside <roof_context> tags — customer-supplied\nanswers about age, material, shape, and known problem areas, collected before analysis.");
+  });
+
+  it("gives a drone survey its own instructions, built from the customer's", async () => {
+    mockClaudeReturns(VALID_RESPONSE_JSON);
+    await analyzeRoof(["base64img"], ["image/jpeg"], "Rear valley lead split", null, null, "surveyor");
+    const system = mockCreate.mock.calls[0][0].system as string;
+    expect(system).toContain("<surveyor_site_notes>");
+    expect(system).not.toContain("customer-supplied\nanswers about age");
+    // The rest of the instructions, the schema included, are the customer's.
+    expect(system).toContain("Return ONLY valid JSON matching this exact schema");
   });
 });

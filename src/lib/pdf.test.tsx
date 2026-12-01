@@ -35,7 +35,7 @@ describe("the drone label (BL-088 / SPEC-035 D2)", () => {
   });
 
   it("is passed for drone surveys by the pipeline and the admin's correction, and shown on the web report", () => {
-    expect(readFileSync("src/lib/pipeline.ts", "utf8")).toContain('survey.type === "drone_capture"\n    );');
+    expect(readFileSync("src/lib/pipeline.ts", "utf8")).toContain("isDroneSurvey(survey.type)\n    );");
     expect(readFileSync("src/lib/reportReview.ts", "utf8")).toContain('survey.type === "drone_capture"\n    );');
     const web = readFileSync("src/app/(customer)/surveys/[id]/report/page.tsx", "utf8");
     expect(web).toContain('survey.type === "drone_capture" && <p');

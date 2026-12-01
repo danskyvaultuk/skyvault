@@ -22,6 +22,26 @@ function recordTiming(surveyId: string, aiMs: number, startedAt: number): Analys
   return meta;
 }
 
+function isDroneSurvey(type: string): boolean {
+  return type === "drone_capture";
+}
+
+/** Whose notes the AI is given (BL-088 / SPEC-036 C1). */
+function notesFromFor(type: string): "customer" | "surveyor" {
+  return isDroneSurvey(type) ? "surveyor" : "customer";
+}
+
+type DroneJobWriter = { droneJob: { updateMany(args: { where: object; data: object }): Promise<unknown> } };
+
+/** A drone survey's job is complete with it, in the same transaction (BL-088 / SPEC-035 C4). */
+async function completeDroneJob(tx: DroneJobWriter, surveyId: string, type: string): Promise<void> {
+  if (!isDroneSurvey(type)) return;
+  await tx.droneJob.updateMany({
+    where: { surveyId, status: { not: "cancelled" } },
+    data: { status: "complete", completedAt: new Date() },
+  });
+}
+
 /**
  * Runs the full AI analysis pipeline for a survey.
  *
@@ -79,7 +99,7 @@ export async function runAnalysisPipeline(surveyId: string) {
       // Which part of the roof each photo shows, in photo order (BL-021).
       survey.images.map((img) => img.roofParts),
       // A drone survey's notes are the surveyor's site notes (BL-088 / SPEC-036 C1).
-      survey.type === "drone_capture" ? "surveyor" : "customer"
+      notesFromFor(survey.type)
     );
     const aiMs = Date.now() - aiStartedAt;
     console.log(`[pipeline] Got score: ${analysis.condition_score}/10`);
@@ -94,7 +114,7 @@ export async function runAnalysisPipeline(surveyId: string) {
       survey.notes,
       roofContext,
       survey.images.map((img) => img.roofParts),
-      survey.type === "drone_capture"
+      isDroneSurvey(survey.type)
     );
 
     // ── Step 6: Upload PDF to S3 ───────────────────────────────────────────
@@ -126,13 +146,7 @@ export async function runAnalysisPipeline(surveyId: string) {
         where: { id: surveyId },
         data: { status: "complete" },
       });
-      // A drone survey's job is complete with it (BL-088 / SPEC-035 C4).
-      if (survey.type === "drone_capture") {
-        await tx.droneJob.updateMany({
-          where: { surveyId, status: { not: "cancelled" } },
-          data: { status: "complete", completedAt: new Date() },
-        });
-      }
+      await completeDroneJob(tx, surveyId, survey.type);
       return created;
     });
 
