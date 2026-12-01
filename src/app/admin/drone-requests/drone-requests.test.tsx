@@ -82,6 +82,7 @@ describe("Drone request page (BL-088 / SPEC-035 C3)", () => {
     expect(html).not.toMatch(/remove/i);
     expect(html).not.toContain("Surveyor&#x27;s site notes");
     expect(html).not.toContain("Roof details");
+    expect(html).not.toContain("tap a photo to label what it shows");
   });
 });
 
@@ -120,6 +121,7 @@ describe("Drone request page — the surveyor's context (BL-088 / SPEC-036 A1, A
     const html = await render();
     expect(html).not.toContain("surveyor-notes");
     expect(html).not.toContain("Roof details");
+    expect(html).not.toContain("tap a photo to label what it shows");
   });
 });
 

@@ -240,3 +240,27 @@ describe("PATCH /api/photos/[photoId]/tag — drone surveys (BL-088 / SPEC-036 B
     expect((await PATCH(req({ roofParts: ["front"] }), params())).status).toBe(200);
   });
 });
+
+describe("PATCH /api/photos/[photoId]/tag — who may label, by survey type (BL-088 / SPEC-036 B2, invariants)", () => {
+  const onSurvey = (type: string) => makeImage({ survey: { type, customerId: "cust-1", droneJob: { operatorId: "drone-1" } } });
+
+  it("refuses a drone operator assigned to a drone survey's job", async () => {
+    mockAuth.mockResolvedValue(DRONE_SESSION);
+    mockFindUnique.mockResolvedValue(onSurvey("drone_capture"));
+    expect((await PATCH(req({ roofParts: ["front"] }), params())).status).toBe(403);
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it("still lets a customer label photos on their own self-upload survey", async () => {
+    mockAuth.mockResolvedValue(CUSTOMER_SESSION);
+    mockFindUnique.mockResolvedValue(onSurvey("self_upload"));
+    mockUpdate.mockResolvedValue({ ...onSurvey("self_upload"), roofParts: ["front"], taggedAt: new Date() });
+    expect((await PATCH(req({ roofParts: ["front"] }), params())).status).toBe(200);
+  });
+
+  it("still refuses another customer on a self-upload survey", async () => {
+    mockAuth.mockResolvedValue(OTHER_CUSTOMER_SESSION);
+    mockFindUnique.mockResolvedValue(onSurvey("self_upload"));
+    expect((await PATCH(req({ roofParts: ["front"] }), params())).status).toBe(403);
+  });
+});

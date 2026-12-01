@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PhotoTagSchema, type PhotoTag } from "@/lib/photoTag";
-import { mayUpload } from "@/lib/photoLimits";
 
 type AuthResult =
   | { ok: true; imageId: string }
@@ -18,8 +17,16 @@ async function authorizeImage(photoId: string): Promise<AuthResult> {
   });
   if (!image) return { ok: false, error: NextResponse.json({ error: "Not found" }, { status: 404 }) };
 
-  // Who may label a photo is who may add one: on a drone survey, an admin only (BL-088 / SPEC-036 B2).
-  if (!mayUpload(image.survey, session.user)) {
+  const isAdmin = session.user.role === "admin";
+  // A drone survey's photo labels are the surveyor's: an admin only, never the
+  // customer or a marketplace operator (BL-088 / SPEC-036 B2).
+  if (image.survey.type === "drone_capture" && !isAdmin) {
+    return { ok: false, error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
+  }
+  // Any other survey, exactly as before: its owner, its assigned operator, or an admin.
+  const isOwner = image.survey.customerId === session.user.id;
+  const isOperator = session.user.role === "drone" && image.survey.droneJob?.operatorId === session.user.id;
+  if (!isOwner && !isOperator && !isAdmin) {
     return { ok: false, error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
   }
 
