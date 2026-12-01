@@ -12,6 +12,9 @@ import { RooferRequestSection } from "./roofer-request";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { ReportDisclaimer } from "@/components/legal/report-disclaimer";
+import { DroneOfferCard } from "@/components/drone/drone-offer-card";
+import { offersDroneSurvey } from "@/lib/droneOffer";
+import { DRONE_REPORT_LABEL } from "@/lib/droneSurveyView";
 
 function ScoreGauge({ score }: { score: number }) {
   const colour =
@@ -115,6 +118,8 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
       <div className="mb-8">
         <h1 className="text-2xl font-bold text-gray-900">Roof Health Report</h1>
         <p className="text-gray-500">{survey.property.address}, {survey.property.postcode}</p>
+        {/* A drone survey's report says so (BL-088 / SPEC-035 D2). */}
+        {survey.type === "drone_capture" && <p className="text-sm text-sky-700 font-medium mt-1">🚁 {DRONE_REPORT_LABEL}</p>}
         <p className="text-xs text-gray-400 mt-1">
           Generated {new Date(report.createdAt).toLocaleDateString("en-GB", {
             day: "numeric", month: "long", year: "numeric",
@@ -149,6 +154,9 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
           </div>
         </div>
       </div>
+
+      {/* Low and medium reports offer a drone survey (BL-088 / SPEC-035 A1). */}
+      {offersDroneSurvey(report.confidence, survey.type) && <DroneOfferCard propertyId={survey.propertyId} />}
 
       {/* Surveyor notes */}
       {(report.rawAiResponse as { surveyor_notes?: string })?.surveyor_notes && (

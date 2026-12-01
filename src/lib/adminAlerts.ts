@@ -2,7 +2,8 @@
 // waiting for approval. Each is on unless its setting is "off", goes to the
 // admin address used for roofer requests, and never breaks what triggered it: a
 // failure is caught and reported with an id only, no name or address.
-import { notifyAdminNewUser, notifyAdminReportWaiting } from "@/lib/resend";
+import { notifyAdminNewUser, notifyAdminReportWaiting, notifyAdminDroneRequest } from "@/lib/resend";
+import type { DroneRequestAlert } from "@/lib/droneRequest";
 import { adminEmailAddress } from "@/lib/rooferRequest";
 import { reportError } from "@/lib/monitoring";
 
@@ -10,6 +11,7 @@ type AlertEnv = {
   SKYVAULT_ADMIN_EMAIL?: string;
   SKYVAULT_ALERT_NEW_USER?: string;
   SKYVAULT_ALERT_REPORT_WAITING?: string;
+  SKYVAULT_ALERT_DRONE_REQUEST?: string;
 };
 
 function settings(): AlertEnv {
@@ -17,6 +19,7 @@ function settings(): AlertEnv {
     SKYVAULT_ADMIN_EMAIL: process.env.SKYVAULT_ADMIN_EMAIL,
     SKYVAULT_ALERT_NEW_USER: process.env.SKYVAULT_ALERT_NEW_USER,
     SKYVAULT_ALERT_REPORT_WAITING: process.env.SKYVAULT_ALERT_REPORT_WAITING,
+    SKYVAULT_ALERT_DRONE_REQUEST: process.env.SKYVAULT_ALERT_DRONE_REQUEST,
   };
 }
 
@@ -55,5 +58,20 @@ export async function alertReportWaiting(report: WaitingReport, env: AlertEnv = 
     await notifyAdminReportWaiting({ to: adminEmailAddress(env.SKYVAULT_ADMIN_EMAIL), ...report });
   } catch (error) {
     reportError(error, { what: "admin-alert-failed", alert: "report-waiting", reportId: report.reportId });
+  }
+}
+
+// A customer asked for a drone survey (BL-088 / SPEC-035 C1).
+export async function alertDroneRequest(request: DroneRequestAlert, env: AlertEnv = settings()): Promise<void> {
+  if (!alertEnabled(env.SKYVAULT_ALERT_DRONE_REQUEST)) return;
+  try {
+    const { area, ...details } = request;
+    await notifyAdminDroneRequest({
+      to: adminEmailAddress(env.SKYVAULT_ADMIN_EMAIL),
+      ...details,
+      area: area.kind === "in-area" ? `in area: ${area.district}` : null,
+    });
+  } catch (error) {
+    reportError(error, { what: "admin-alert-failed", alert: "drone-request", surveyId: request.surveyId });
   }
 }

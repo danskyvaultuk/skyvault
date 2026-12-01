@@ -6,8 +6,7 @@ import { ROOF_PARTS, type RoofPart } from "@/lib/photoTag";
 import { checkUploadedPhoto } from "@/lib/uploadCheck";
 import { isIssuedPhotoKey } from "@/lib/photoKeys";
 import { recordPhotoRefusal } from "@/lib/photoRefusals";
-
-const MAX_IMAGES = 10;
+import { mayUpload, photoLimitsFor } from "@/lib/photoLimits";
 
 const registerSchema = z.object({
   s3Key: z.string().min(1),
@@ -62,21 +61,22 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 }
 
 type SurveyForRegister = {
+  type: string;
   customerId: string;
   droneJob: { operatorId: string | null } | null;
   _count: { images: number };
 };
 
 // Why this caller may not add a photo to this survey, or null when they may.
+// Who may add photos, and how many, depend on the survey's type (BL-088 / SPEC-035 C5).
 function registerRefusal(survey: SurveyForRegister, user: { id: string; role: string }): NextResponse | null {
-  const isOwner = survey.customerId === user.id;
-  const isOperator = user.role === "drone" && survey.droneJob?.operatorId === user.id;
-  if (!isOwner && !isOperator && user.role !== "admin") {
+  if (!mayUpload(survey, user)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   // The photo limit is enforced here too, not only when the upload is signed (BL-066 / SPEC-021 C2).
-  if (survey._count.images >= MAX_IMAGES) {
-    return NextResponse.json({ error: `Maximum ${MAX_IMAGES} images per survey` }, { status: 400 });
+  const { maxPhotos } = photoLimitsFor(survey.type);
+  if (survey._count.images >= maxPhotos) {
+    return NextResponse.json({ error: `Maximum ${maxPhotos} images per survey` }, { status: 400 });
   }
   return null;
 }
@@ -101,7 +101,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
 
   // Too small or too blurry: not saved, and the customer is told how to retake it (BL-018).
-  const check = await checkUploadedPhoto(surveyId, parsed.data.s3Key);
+  const check = await checkUploadedPhoto(surveyId, parsed.data.s3Key, photoLimitsFor(survey.type).maxBytes);
   if (check.kind === "rejected") {
     await recordPhotoRefusal(surveyId, check.reason);
     return NextResponse.json({ error: check.guidance, reason: check.reason, guidance: check.guidance }, { status: 422 });
@@ -124,6 +124,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       ...check.validation,
     },
   });
+
+  // A drone survey's first photo moves its job on (BL-088 / SPEC-035 C4).
+  if (survey.type === "drone_capture") {
+    await prisma.droneJob.updateMany({ where: { surveyId, status: "posted" }, data: { status: "images_uploaded" } });
+  }
 
   return NextResponse.json(image, { status: 201 });
 }

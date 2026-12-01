@@ -7,6 +7,8 @@ import { checklistStatus, missingLabels, type ChecklistId } from "@/lib/photoChe
 import { RoofContextCard, type RoofContext } from "@/components/surveys/roof-context-card";
 import { PhotoTagGrid, type TaggablePhoto } from "@/components/surveys/photo-tag-grid";
 import { savedPhotoRemoval } from "@/lib/photoRemoval";
+import { droneSurveyView, droneDraftLabel } from "@/lib/droneSurveyView";
+import { DroneSurveyStatus } from "@/components/drone/drone-survey-status";
 import { DroneBookingPanel } from "./drone-booking";
 import { journeys } from "@/lib/journeys";
 import { isReportReleased } from "@/lib/reportRelease";
@@ -17,6 +19,9 @@ interface DroneJob {
   id: string;
   scheduledAt: string | null;
   status: string;
+  contactPhone?: string | null;
+  preferredTimes?: string | null;
+  customerNote?: string | null;
 }
 
 interface Survey {
@@ -158,6 +163,10 @@ export default function SurveyPage() {
   const removal = savedPhotoRemoval(survey.status, survey.images, () => void fetchSurvey());
   const canAnalyse = imageCount >= 1 && (survey.status === "draft" || survey.status === "pending");
   const droneBooked = justBooked || !!survey.droneJob;
+  // A drone survey the owner flies, requested by the customer (BL-088 / SPEC-035 D1, D3).
+  const droneView = isDrone ? droneSurveyView(survey.droneJob) : null;
+  const ownerFlown = droneView !== null && droneView.kind !== "marketplace" ? droneView : null;
+  const badge = isDrone && survey.status === "draft" ? { ...statusInfo, label: droneDraftLabel(survey.droneJob) } : statusInfo;
 
   return (
     <div className="p-4 md:p-8 max-w-2xl">
@@ -178,8 +187,8 @@ export default function SurveyPage() {
             </span>
           )}
           {isDrone && (
-            <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${statusInfo.colour}`}>
-              {statusInfo.label}
+            <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${badge.colour}`}>
+              {badge.label}
             </span>
           )}
         </div>
@@ -193,7 +202,9 @@ export default function SurveyPage() {
             <DroneBookingPanel surveyId={survey.id} />
           )}
 
-          {survey.status === "draft" && droneBooked && (
+          {survey.status === "draft" && ownerFlown && <DroneSurveyStatus view={ownerFlown} />}
+
+          {survey.status === "draft" && droneBooked && !ownerFlown && (
             <div className="bg-blue-50 border border-blue-200 rounded-xl px-6 py-5 mb-6">
               <div className="flex items-start gap-4">
                 <span className="text-3xl">🚁</span>

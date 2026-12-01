@@ -118,3 +118,17 @@ describe("DELETE /api/photos/[photoId] — a failed removal (BL-086 / SPEC-034 B
     expect(body.error).toMatch(/try again/i);
   });
 });
+
+describe("DELETE /api/photos/[photoId] — drone surveys (BL-088 / SPEC-035 C5)", () => {
+  it("refuses the customer removing a photo from their drone survey", async () => {
+    mockFindUnique.mockResolvedValue(image({ type: "drone_capture" }));
+    expect((await remove()).status).toBe(403);
+    expect(calls).toEqual([]);
+  });
+
+  it("lets an admin remove a drone survey's photo", async () => {
+    mockAuth.mockResolvedValue({ user: { id: "admin-1", role: "admin" } });
+    mockFindUnique.mockResolvedValue(image({ type: "drone_capture" }));
+    expect((await remove()).status).toBe(200);
+  });
+});

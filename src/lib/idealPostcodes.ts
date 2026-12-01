@@ -3,7 +3,8 @@
 // lookup; an unknown one (HTTP 404, code 4040) costs nothing.
 import { z } from "zod";
 
-export type FoundAddress = { address: string; town: string; postcode: string };
+/** `district` is the council district or unitary authority, e.g. "South Hams" (BL-088); empty when not given. */
+export type FoundAddress = { address: string; town: string; postcode: string; district?: string };
 
 export type LookupOutcome =
   | { kind: "found"; addresses: FoundAddress[] }
@@ -18,6 +19,7 @@ const ProviderAddress = z.object({
   line_3: z.string().optional().default(""),
   post_town: z.string(),
   postcode: z.string(),
+  district: z.string().optional().default(""),
 });
 const ProviderReply = z.object({ result: z.array(ProviderAddress) });
 
@@ -38,6 +40,7 @@ export async function findAddresses(postcode: string, apiKey: string, fetchImpl:
       address: [a.line_1, a.line_2, a.line_3].filter((line) => line.trim() !== "").join(", "),
       town: a.post_town,
       postcode: a.postcode,
+      district: a.district,
     })),
   };
 }

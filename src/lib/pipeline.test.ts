@@ -16,6 +16,7 @@ const mockDistributeLeads = vi.fn();
 const mockNotifyCustomer = vi.fn();
 const mockNotifyAdminWaiting = vi.fn();
 const mockRenderReportPDF = vi.fn();
+const mockDroneJobUpdateMany = vi.fn();
 const switches = { droneEnabled: false, rooferEnabled: false };
 // Reports kept only when the transaction that wrote them finishes (BL-066).
 const committedReports: unknown[] = [];
@@ -40,6 +41,7 @@ vi.mock("@/lib/prisma", () => ({
           },
         },
         survey: { update: (...args: unknown[]) => mockSurveyUpdate(...args) },
+        droneJob: { updateMany: (...args: unknown[]) => mockDroneJobUpdateMany(...args) },
       };
       const result = await work(tx);
       committedReports.push(...pending);
@@ -137,6 +139,7 @@ beforeEach(() => {
   mockNotifyCustomer.mockReset().mockResolvedValue(undefined);
   mockNotifyAdminWaiting.mockReset().mockResolvedValue(undefined);
   mockRenderReportPDF.mockReset().mockResolvedValue(Buffer.from("fake-pdf"));
+  mockDroneJobUpdateMany.mockReset().mockResolvedValue({ count: 1 });
 });
 
 describe("runAnalysisPipeline — tag-indifference (SV-046 acceptance criterion)", () => {
@@ -401,5 +404,23 @@ describe("runAnalysisPipeline — the admin's report waiting alert (BL-084 / SPE
     mockSurveyFindUnique.mockResolvedValue(makeSurvey([{}]));
     await runAnalysisPipeline("survey-1");
     expect(mockNotifyCustomer).not.toHaveBeenCalled();
+  });
+});
+
+describe("runAnalysisPipeline — drone surveys (BL-088 / SPEC-035 C4, C6)", () => {
+  it("sends all 20 photos of a drone survey and completes its job with the survey", async () => {
+    mockSurveyFindUnique.mockResolvedValue(makeSurvey(Array.from({ length: 20 }, () => ({})), { type: "drone_capture" }));
+    await runAnalysisPipeline("survey-1");
+    expect(mockAnalyzeRoof.mock.calls[0][0]).toHaveLength(20);
+    expect(mockDroneJobUpdateMany).toHaveBeenCalledWith({
+      where: { surveyId: "survey-1", status: { not: "cancelled" } },
+      data: { status: "complete", completedAt: expect.any(Date) },
+    });
+  });
+
+  it("leaves drone jobs alone for a self-upload survey", async () => {
+    mockSurveyFindUnique.mockResolvedValue(makeSurvey([{}], { type: "self_upload" }));
+    await runAnalysisPipeline("survey-1");
+    expect(mockDroneJobUpdateMany).not.toHaveBeenCalled();
   });
 });

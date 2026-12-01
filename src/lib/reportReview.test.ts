@@ -30,6 +30,8 @@ function makeReport(status: ReportStatus, overrides: Partial<ReviewReport> = {})
     adminNotes: null,
     pdfS3Key: "surveys/survey-1/report.pdf",
     survey: {
+      propertyId: "prop-1",
+      type: "self_upload",
       notes: null,
       roofContext: null,
       property: { address: "1 Test St", postcode: "SW1A 1AA" },
@@ -152,6 +154,7 @@ describe("ReportReview.approve", () => {
       surveyId: "survey-1",
       postcode: "SW1A 1AA",
       pdf: STORED_PDF,
+      droneSurveyPath: "/properties/prop-1/drone-survey",
     });
   });
 
@@ -205,6 +208,7 @@ describe("ReportReview.resendEmail", () => {
       surveyId: "survey-1",
       postcode: "SW1A 1AA",
       pdf: STORED_PDF,
+      droneSurveyPath: "/properties/prop-1/drone-survey",
     });
     expect(deps.updateReport).not.toHaveBeenCalled();
   });
@@ -395,5 +399,20 @@ describe("the report ready email carries the stored PDF (BL-022)", () => {
     expect(deps.notifyCustomer.mock.calls[0][0]).toMatchObject({ pdf: null });
     expect(log).toHaveBeenCalled();
     log.mockRestore();
+  });
+});
+
+describe("ReportReview — the drone survey offer in the email (BL-088 / SPEC-035 A1)", () => {
+  it("offers it for a medium report, and not for a high one", async () => {
+    useReport(makeReport("draft", { confidence: "high" }));
+    await review.approve("report-1");
+    expect(vi.mocked(deps.notifyCustomer).mock.calls[0][0].droneSurveyPath).toBeNull();
+  });
+
+  it("never offers it on a drone survey's report", async () => {
+    const report = makeReport("draft", { confidence: "low" });
+    useReport({ ...report, survey: { ...report.survey, type: "drone_capture" } });
+    await review.approve("report-1");
+    expect(vi.mocked(deps.notifyCustomer).mock.calls[0][0].droneSurveyPath).toBeNull();
   });
 });

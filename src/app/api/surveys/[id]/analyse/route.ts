@@ -8,6 +8,7 @@ import { reportError } from "@/lib/monitoring";
 import { isStaleAnalysis, staleAnalysisCutoff } from "@/lib/surveyState";
 
 type SurveyToAnalyse = {
+  type: string;
   customerId: string;
   status: string;
   updatedAt: Date;
@@ -19,6 +20,10 @@ type SurveyToAnalyse = {
 function notReady(survey: SurveyToAnalyse, userId: string, role: string): NextResponse | null {
   // Only the owner or admin can trigger analysis
   if (survey.customerId !== userId && role !== "admin") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  // The owner flies and analyses a drone survey; its customer cannot start it (BL-088 / SPEC-035).
+  if (survey.type === "drone_capture" && role !== "admin") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   // Must be draft or pending (pending = drone operator finished uploading), or an

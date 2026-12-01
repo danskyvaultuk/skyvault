@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { journeys } from "@/lib/journeys";
+import { DroneStartLink } from "@/components/drone/drone-offer-card";
 
 interface Property {
   id: string;
@@ -104,6 +105,8 @@ export default function NewSurveyPage() {
                 </option>
               ))}
             </select>
+            {/* A customer who cannot photograph their roof can ask for a drone survey (BL-088 / SPEC-035 A1). */}
+            {propertyId && <DroneStartLink propertyId={propertyId} />}
           </div>
 
           {/* Launch scope (BL-058): the type choice exists only while drone capture is on. */}

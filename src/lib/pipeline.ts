@@ -91,7 +91,8 @@ export async function runAnalysisPipeline(surveyId: string) {
       imageData.map((d) => d.base64),
       survey.notes,
       roofContext,
-      survey.images.map((img) => img.roofParts)
+      survey.images.map((img) => img.roofParts),
+      survey.type === "drone_capture"
     );
 
     // ── Step 6: Upload PDF to S3 ───────────────────────────────────────────
@@ -123,6 +124,13 @@ export async function runAnalysisPipeline(surveyId: string) {
         where: { id: surveyId },
         data: { status: "complete" },
       });
+      // A drone survey's job is complete with it (BL-088 / SPEC-035 C4).
+      if (survey.type === "drone_capture") {
+        await tx.droneJob.updateMany({
+          where: { surveyId, status: { not: "cancelled" } },
+          data: { status: "complete", completedAt: new Date() },
+        });
+      }
       return created;
     });
 

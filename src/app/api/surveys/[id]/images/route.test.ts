@@ -5,6 +5,7 @@ const mockSurveyFindUnique = vi.fn();
 const mockImageCreate = vi.fn();
 const mockImageFindMany = vi.fn();
 const mockImageAggregate = vi.fn();
+const mockDroneJobUpdateMany = vi.fn();
 const mockRefusalCreate = vi.fn();
 const mockReportError = vi.fn();
 
@@ -18,6 +19,7 @@ vi.mock("@/lib/prisma", () => ({
       aggregate: (...args: unknown[]) => mockImageAggregate(...args),
     },
     photoRefusal: { create: (...args: unknown[]) => mockRefusalCreate(...args) },
+    droneJob: { updateMany: (...args: unknown[]) => mockDroneJobUpdateMany(...args) },
   },
 }));
 // Watched, but the real reporter still runs (its log line is checked elsewhere in this file).
@@ -62,6 +64,43 @@ beforeEach(() => {
   mockSurveyFindUnique.mockReset().mockResolvedValue({ id: "survey-1", customerId: "cust-1", droneJob: null, _count: { images: 2 } });
   mockImageCreate.mockReset().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({ id: "img-1", ...data }));
   mockImageAggregate.mockReset().mockResolvedValue({ _max: { sortOrder: 1 } });
+  mockDroneJobUpdateMany.mockReset().mockResolvedValue({ count: 1 });
+});
+
+describe("POST /api/surveys/[id]/images — drone surveys (BL-088 / SPEC-035 C4, C5)", () => {
+  const ADMIN = { user: { id: "admin-1", role: "admin" } };
+  const drone = (images: number) => ({ id: "survey-1", type: "drone_capture", customerId: "cust-1", droneJob: { operatorId: null }, _count: { images } });
+
+  it("lets an admin add the 20th photo, and moves the job to photos uploaded", async () => {
+    mockAuth.mockResolvedValue(ADMIN);
+    mockSurveyFindUnique.mockResolvedValue(drone(19));
+    expect((await register({})).status).toBe(201);
+    expect(mockDroneJobUpdateMany).toHaveBeenCalledWith({ where: { surveyId: "survey-1", status: "posted" }, data: { status: "images_uploaded" } });
+  });
+
+  it("refuses a 21st photo", async () => {
+    mockAuth.mockResolvedValue(ADMIN);
+    mockSurveyFindUnique.mockResolvedValue(drone(20));
+    const res = await register({});
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("Maximum 20 images per survey");
+  });
+
+  it("refuses the customer's own upload to their drone survey", async () => {
+    mockSurveyFindUnique.mockResolvedValue(drone(0));
+    expect((await register({})).status).toBe(403);
+    expect(mockImageCreate).not.toHaveBeenCalled();
+  });
+
+  it("leaves a self-upload survey's job status alone", async () => {
+    expect((await register({})).status).toBe(201);
+    expect(mockDroneJobUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it("still refuses an 11th photo on a self-upload survey", async () => {
+    mockSurveyFindUnique.mockResolvedValue({ id: "survey-1", type: "self_upload", customerId: "cust-1", droneJob: null, _count: { images: 10 } });
+    expect((await register({})).status).toBe(400);
+  });
 });
 
 describe("POST /api/surveys/[id]/images — ordering after a removal (BL-086 / SPEC-034 B6)", () => {

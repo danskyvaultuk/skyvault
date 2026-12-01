@@ -11,6 +11,7 @@ function adminNav() {
     { href: "/admin/dashboard", label: "Dashboard" },
     { href: "/admin/reports", label: "Reports to review" },
     { href: "/admin/roofer-requests", label: "Roofer requests" },
+    { href: "/admin/drone-requests", label: "Drone requests" },
     { href: "/admin/surveys", label: "Surveys" },
     { href: "/admin/users", label: "Users" },
     ...(journeys.rooferEnabled ? [{ href: "/admin/roofers", label: "Verify Roofers" }] : []),

@@ -78,6 +78,13 @@ enum LeadClaimStatus {
   lost
 }
 
+// Whether a drone request's postcode was checked against the covered council
+// districts (BL-088 / SPEC-035 B2).
+enum AreaCheck {
+  in_area
+  not_checked
+}
+
 enum DroneJobStatus {
   posted
   accepted
@@ -296,6 +303,12 @@ model DroneJob {
   scheduledAt  DateTime?
   acceptedAt   DateTime?
   completedAt  DateTime?
+  // A customer's request for the owner to fly the survey (BL-088 / SPEC-035 A3, B2).
+  contactPhone   String?
+  preferredTimes String?
+  customerNote   String?
+  areaCheck      AreaCheck?
+  areaDistrict   String?
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
 

@@ -18,15 +18,15 @@ describe("findAddresses (BL-074)", () => {
     const fetchImpl = reply(200, {
       code: 2000,
       result: [
-        { line_1: "Flat 2", line_2: "10 High Street", line_3: "", post_town: "TOTNES", postcode: "TQ9 5QH" },
+        { line_1: "Flat 2", line_2: "10 High Street", line_3: "", post_town: "TOTNES", postcode: "TQ9 5QH", district: "South Hams" },
         { line_1: "12 High Street", line_2: "", line_3: "", post_town: "TOTNES", postcode: "TQ9 5QH" },
       ],
     });
     expect(await findAddresses("TQ9 5QH", "ak_test", fetchImpl)).toEqual({
       kind: "found",
       addresses: [
-        { address: "Flat 2, 10 High Street", town: "TOTNES", postcode: "TQ9 5QH" },
-        { address: "12 High Street", town: "TOTNES", postcode: "TQ9 5QH" },
+        { address: "Flat 2, 10 High Street", town: "TOTNES", postcode: "TQ9 5QH", district: "South Hams" },
+        { address: "12 High Street", town: "TOTNES", postcode: "TQ9 5QH", district: "" },
       ],
     });
   });
