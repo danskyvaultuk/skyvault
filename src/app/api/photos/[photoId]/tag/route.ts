@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PhotoTagSchema, type PhotoTag } from "@/lib/photoTag";
+import { mayUpload } from "@/lib/photoLimits";
 
 type AuthResult =
   | { ok: true; imageId: string }
@@ -17,10 +18,8 @@ async function authorizeImage(photoId: string): Promise<AuthResult> {
   });
   if (!image) return { ok: false, error: NextResponse.json({ error: "Not found" }, { status: 404 }) };
 
-  const isOwner = image.survey.customerId === session.user.id;
-  const isOperator =
-    session.user.role === "drone" && image.survey.droneJob?.operatorId === session.user.id;
-  if (!isOwner && !isOperator && session.user.role !== "admin") {
+  // Who may label a photo is who may add one: on a drone survey, an admin only (BL-088 / SPEC-036 B2).
+  if (!mayUpload(image.survey, session.user)) {
     return { ok: false, error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
   }
 

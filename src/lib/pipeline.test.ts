@@ -424,3 +424,27 @@ describe("runAnalysisPipeline — drone surveys (BL-088 / SPEC-035 C4, C6)", () 
     expect(mockDroneJobUpdateMany).not.toHaveBeenCalled();
   });
 });
+
+describe("runAnalysisPipeline — whose notes (BL-088 / SPEC-036 C1, C3, C4)", () => {
+  it("passes a drone survey's notes as the surveyor's, with its photo labels, and never the request note", async () => {
+    mockSurveyFindUnique.mockResolvedValue(
+      makeSurvey([{ roofParts: ["chimney"] }], {
+        type: "drone_capture",
+        notes: "Rear valley lead split",
+        droneJob: { customerNote: "Side gate is open" },
+      })
+    );
+    await runAnalysisPipeline("survey-1");
+    const args = mockAnalyzeRoof.mock.calls[0];
+    expect(args[2]).toBe("Rear valley lead split");
+    expect(args[4]).toEqual([["chimney"]]);
+    expect(args[5]).toBe("surveyor");
+    expect(JSON.stringify(args)).not.toContain("Side gate");
+  });
+
+  it("passes a customer's notes as the customer's", async () => {
+    mockSurveyFindUnique.mockResolvedValue(makeSurvey([{}], { type: "self_upload", notes: "Chimney worries me" }));
+    await runAnalysisPipeline("survey-1");
+    expect(mockAnalyzeRoof.mock.calls[0][5]).toBe("customer");
+  });
+});

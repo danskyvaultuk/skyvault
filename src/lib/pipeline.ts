@@ -77,7 +77,9 @@ export async function runAnalysisPipeline(surveyId: string) {
       survey.notes ?? undefined,
       roofContext,
       // Which part of the roof each photo shows, in photo order (BL-021).
-      survey.images.map((img) => img.roofParts)
+      survey.images.map((img) => img.roofParts),
+      // A drone survey's notes are the surveyor's site notes (BL-088 / SPEC-036 C1).
+      survey.type === "drone_capture" ? "surveyor" : "customer"
     );
     const aiMs = Date.now() - aiStartedAt;
     console.log(`[pipeline] Got score: ${analysis.condition_score}/10`);

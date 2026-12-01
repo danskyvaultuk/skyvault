@@ -136,3 +136,32 @@ describe("PATCH /api/surveys/[id] — retrying an analysis that stopped (BL-066)
     expect(mockSurveyUpdate.mock.calls[0][0].data.status).toBeUndefined();
   });
 });
+
+describe("PATCH /api/surveys/[id] — a drone survey's context is the surveyor's (BL-088 / SPEC-036 B1)", () => {
+  const ADMIN = { user: { id: "admin-1", role: "admin" } };
+  function patchAs(session: unknown, type: string, body: Record<string, unknown>) {
+    mockAuth.mockResolvedValue(session);
+    mockSurveyFindUnique.mockResolvedValue({ id: "survey-1", customerId: "cust-1", status: "draft", type });
+    mockSurveyUpdate.mockReset().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({ id: "survey-1", ...data }));
+    return PATCH(new Request("http://localhost/api/surveys/survey-1", { method: "PATCH", body: JSON.stringify(body) }), {
+      params: Promise.resolve({ id: "survey-1" }),
+    });
+  }
+
+  it.each([{ notes: "Rear valley lead split" }, { roofContext: { material: "slate" } }])("refuses the customer changing %j on their drone survey", async (body) => {
+    expect((await patchAs(OWNER, "drone_capture", body)).status).toBe(403);
+    expect(mockSurveyUpdate).not.toHaveBeenCalled();
+  });
+
+  it("lets an admin save a drone survey's site notes and roof answers", async () => {
+    const res = await patchAs(ADMIN, "drone_capture", { notes: "Rear valley lead split", roofContext: { material: "slate" } });
+    expect(res.status).toBe(200);
+    expect(mockSurveyUpdate.mock.calls[0][0].data).toMatchObject({ notes: "Rear valley lead split", roofContext: { material: "slate" } });
+  });
+
+  it("still lets a customer change their own survey's notes and roof answers", async () => {
+    const res = await patchAs(OWNER, "self_upload", { notes: "Chimney worries me", roofContext: { material: "slate" } });
+    expect(res.status).toBe(200);
+    expect(mockSurveyUpdate.mock.calls[0][0].data).toMatchObject({ notes: "Chimney worries me" });
+  });
+});

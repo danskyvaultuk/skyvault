@@ -366,3 +366,36 @@ describe("analyzeRoof — over-long text (BL-079 / SPEC-026)", () => {
     await expect(analyse()).rejects.toThrow("Claude response failed validation");
   });
 });
+
+describe("analyzeRoof — the surveyor's site notes (BL-088 / SPEC-036 C1, C2)", () => {
+  const promptOf = () => mockCreate.mock.calls[0][0].messages[0].content.at(-1).text as string;
+  const systemOf = () => mockCreate.mock.calls[0][0].system as string;
+
+  it("sends a drone survey's notes as surveyor's site notes, in full up to 2,000 characters", async () => {
+    mockClaudeReturns(VALID_RESPONSE_JSON);
+    const notes = "Rear valley lead split. " + "x".repeat(1976);
+    await analyzeRoof(["base64img"], ["image/jpeg"], notes, null, null, "surveyor");
+    const prompt = promptOf();
+    expect(prompt).toContain(`<surveyor_site_notes>\n${notes}\n</surveyor_site_notes>`);
+    expect(prompt).not.toContain("<customer_notes>");
+  });
+
+  it("keeps a customer's notes as customer notes, cut to 500 characters", async () => {
+    mockClaudeReturns(VALID_RESPONSE_JSON);
+    await analyzeRoof(["base64img"], ["image/jpeg"], "y".repeat(800), null, null);
+    const prompt = promptOf();
+    expect(prompt).toContain(`<customer_notes>\n${"y".repeat(500)}\n</customer_notes>`);
+    expect(prompt).not.toContain("<surveyor_site_notes>");
+  });
+
+  it("tells the AI the surveyor's notes are first-hand expert evidence, weighted above customer notes, with the photos still primary", async () => {
+    mockClaudeReturns(VALID_RESPONSE_JSON);
+    await analyzeRoof(["base64img"], ["image/jpeg"]);
+    const system = systemOf();
+    expect(system).toContain("first-hand observations by SkyVault's own roofing surveyor, made on site during the drone");
+    expect(system).toContain("give them more weight than customer");
+    expect(system).toContain("The photos remain the primary evidence");
+    expect(system).toContain("noted by the surveyor on\nsite rather than seen in a photo");
+    expect(system).toContain("given by the customer or, on a drone survey, by\nSkyVault's surveyor");
+  });
+});

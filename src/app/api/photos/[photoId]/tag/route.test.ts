@@ -222,3 +222,21 @@ describe("DELETE /api/photos/[photoId]/tag", () => {
     expect(res.status).toBe(403);
   });
 });
+
+describe("PATCH /api/photos/[photoId]/tag — drone surveys (BL-088 / SPEC-036 B2)", () => {
+  const droneImage = () => makeImage({ survey: { type: "drone_capture", customerId: "cust-1", droneJob: { operatorId: null } } });
+
+  it("refuses the customer labelling a photo on their drone survey", async () => {
+    mockAuth.mockResolvedValue(CUSTOMER_SESSION);
+    mockFindUnique.mockResolvedValue(droneImage());
+    expect((await PATCH(req({ roofParts: ["front"] }), params())).status).toBe(403);
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it("lets an admin label a drone survey's photo", async () => {
+    mockAuth.mockResolvedValue(ADMIN_SESSION);
+    mockFindUnique.mockResolvedValue(droneImage());
+    mockUpdate.mockResolvedValue({ ...droneImage(), roofParts: ["front"], taggedAt: new Date() });
+    expect((await PATCH(req({ roofParts: ["front"] }), params())).status).toBe(200);
+  });
+});
