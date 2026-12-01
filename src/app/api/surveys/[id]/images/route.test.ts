@@ -4,6 +4,7 @@ const mockAuth = vi.fn();
 const mockSurveyFindUnique = vi.fn();
 const mockImageCreate = vi.fn();
 const mockImageFindMany = vi.fn();
+const mockImageAggregate = vi.fn();
 const mockRefusalCreate = vi.fn();
 const mockReportError = vi.fn();
 
@@ -11,7 +12,11 @@ vi.mock("@/lib/auth", () => ({ auth: () => mockAuth() }));
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     survey: { findUnique: (...args: unknown[]) => mockSurveyFindUnique(...args) },
-    image: { create: (...args: unknown[]) => mockImageCreate(...args), findMany: (...args: unknown[]) => mockImageFindMany(...args) },
+    image: {
+      create: (...args: unknown[]) => mockImageCreate(...args),
+      findMany: (...args: unknown[]) => mockImageFindMany(...args),
+      aggregate: (...args: unknown[]) => mockImageAggregate(...args),
+    },
     photoRefusal: { create: (...args: unknown[]) => mockRefusalCreate(...args) },
   },
 }));
@@ -56,6 +61,24 @@ beforeEach(() => {
   mockAuth.mockReset().mockResolvedValue({ user: { id: "cust-1", role: "customer" } });
   mockSurveyFindUnique.mockReset().mockResolvedValue({ id: "survey-1", customerId: "cust-1", droneJob: null, _count: { images: 2 } });
   mockImageCreate.mockReset().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({ id: "img-1", ...data }));
+  mockImageAggregate.mockReset().mockResolvedValue({ _max: { sortOrder: 1 } });
+});
+
+describe("POST /api/surveys/[id]/images — ordering after a removal (BL-086 / SPEC-034 B6)", () => {
+  it("orders a new photo after the highest saved one, not by the photo count", async () => {
+    // Two photos left after removals, the last at position 4.
+    mockImageAggregate.mockResolvedValue({ _max: { sortOrder: 4 } });
+    expect((await register({})).status).toBe(201);
+    expect(mockImageCreate.mock.calls[0][0].data.sortOrder).toBe(5);
+    expect(mockImageAggregate.mock.calls[0][0]).toEqual({ where: { surveyId: "survey-1" }, _max: { sortOrder: true } });
+  });
+
+  it("puts the first photo at position 0", async () => {
+    mockSurveyFindUnique.mockResolvedValue({ id: "survey-1", customerId: "cust-1", droneJob: null, _count: { images: 0 } });
+    mockImageAggregate.mockResolvedValue({ _max: { sortOrder: null } });
+    await register({});
+    expect(mockImageCreate.mock.calls[0][0].data.sortOrder).toBe(0);
+  });
 });
 
 describe("POST /api/surveys/[id]/images — checklist labels (BL-021)", () => {
