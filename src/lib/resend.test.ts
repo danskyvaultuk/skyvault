@@ -6,7 +6,7 @@ vi.mock("@/lib/monitoring", () => ({ reportError: (...args: unknown[]) => mockRe
 // The sender reads its settings when the module loads, so set them first.
 vi.stubEnv("RESEND_API_KEY", "test-key");
 vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://app.example");
-const { notifyCustomerReportReady, MAX_REPORT_ATTACHMENT_BYTES, notifyAdminNewUser, notifyAdminReportWaiting } = await import("./resend");
+const { notifyCustomerReportReady, MAX_REPORT_ATTACHMENT_BYTES, notifyAdminNewUser, notifyAdminReportWaiting, notifyAdminDroneRequest } = await import("./resend");
 
 type SentBody = { to: string; subject: string; html: string; attachments?: { filename: string; content: string }[] };
 
@@ -131,5 +131,50 @@ describe("notifyAdminReportWaiting (BL-084 / SPEC-032 B1)", () => {
   it("says Urgent action flagged only when the analysis flagged it", async () => {
     await notifyAdminReportWaiting({ ...BASE_REPORT, urgent: true });
     expect(sentBody().html).toContain("Urgent action flagged");
+  });
+});
+
+describe("notifyCustomerReportReady — the drone survey offer (BL-088 / SPEC-035 A1)", () => {
+  it("offers a drone survey, linking to the request page, when given one", async () => {
+    await notifyCustomerReportReady({ ...BASE, pdf: null, droneSurveyPath: "/properties/prop-1/drone-survey" });
+    const html = sentBody().html;
+    expect(html).toContain("Request a drone survey");
+    expect(html).toContain('href="https://app.example/properties/prop-1/drone-survey"');
+  });
+
+  it("says nothing about drones when not given one", async () => {
+    await notifyCustomerReportReady({ ...BASE, pdf: null, droneSurveyPath: null });
+    expect(sentBody().html).not.toMatch(/drone/i);
+  });
+});
+
+describe("notifyAdminDroneRequest (BL-088 / SPEC-035 C1)", () => {
+  const REQUEST = {
+    to: "admin@skyvaultuk.com", surveyId: "survey-9", address: "1 Fore Street, Totnes", postcode: "TQ9 5RP",
+    area: "in area: South Hams", customer: "Sam", email: "sam@example.com", contactPhone: "07700 900123",
+    preferredTimes: "Weekday mornings", customerNote: "Side gate is open",
+  };
+
+  it("gives every detail and a link to the request, with no personal data in the subject", async () => {
+    await notifyAdminDroneRequest(REQUEST);
+    const body = sentBody();
+    expect(body.subject).toBe("Drone survey requested — SkyVault");
+    for (const text of ["1 Fore Street, Totnes, TQ9 5RP", "Area: in area: South Hams", "Sam (sam@example.com)", "Phone: 07700 900123", "Weekday mornings", "Side gate is open"]) {
+      expect(body.html).toContain(text);
+    }
+    expect(body.html).toContain('href="https://app.example/admin/drone-requests/survey-9"');
+    expect(body.html).not.toMatch(/AREA NOT CHECKED/);
+  });
+
+  it("flags a request whose area could not be checked", async () => {
+    await notifyAdminDroneRequest({ ...REQUEST, area: null });
+    expect(sentBody().html).toContain("AREA NOT CHECKED");
+  });
+
+  it("escapes what the customer typed", async () => {
+    await notifyAdminDroneRequest({ ...REQUEST, customerNote: '<script>alert("x")</script>' });
+    const html = sentBody().html;
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&lt;script&gt;");
   });
 });

@@ -15,6 +15,8 @@ export function buildReportReview(): ReportReview {
         include: {
           survey: {
             select: {
+              propertyId: true,
+              type: true,
               notes: true,
               roofContext: true,
               property: { select: { address: true, postcode: true } },

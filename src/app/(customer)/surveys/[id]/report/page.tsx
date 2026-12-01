@@ -12,6 +12,8 @@ import { RooferRequestSection } from "./roofer-request";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { ReportDisclaimer } from "@/components/legal/report-disclaimer";
+import { DroneOfferCard } from "@/components/drone/drone-offer-card";
+import { offersDroneSurvey } from "@/lib/droneOffer";
 
 function ScoreGauge({ score }: { score: number }) {
   const colour =
@@ -149,6 +151,9 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
           </div>
         </div>
       </div>
+
+      {/* Low and medium reports offer a drone survey (BL-088 / SPEC-035 A1). */}
+      {offersDroneSurvey(report.confidence, survey.type) && <DroneOfferCard propertyId={survey.propertyId} />}
 
       {/* Surveyor notes */}
       {(report.rawAiResponse as { surveyor_notes?: string })?.surveyor_notes && (
