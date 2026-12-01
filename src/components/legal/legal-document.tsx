@@ -3,14 +3,23 @@
 import Link from "next/link";
 import { LEGAL_LAST_UPDATED, OPERATOR, type LegalSection } from "@/content/legal/operator";
 
-export function LegalDocument({ title, sections }: { title: string; sections: readonly LegalSection[] }) {
+export function LegalDocument({
+  title,
+  sections,
+  lastUpdated = LEGAL_LAST_UPDATED,
+}: {
+  title: string;
+  sections: readonly LegalSection[];
+  /** Each document's own date, when it changed on its own (BL-088). */
+  lastUpdated?: string;
+}) {
   return (
     <main className="min-h-screen bg-white">
       <div className="max-w-2xl mx-auto px-6 py-12">
         <Link href="/" className="text-sm text-blue-600 hover:underline">← SkyVault</Link>
         <h1 className="text-3xl font-bold text-gray-900 mt-6">{title}</h1>
         <p className="text-sm text-gray-500 mt-2">
-          {OPERATOR.description} · Last updated {LEGAL_LAST_UPDATED}
+          {OPERATOR.description} · Last updated {lastUpdated}
         </p>
         {sections.map((section) => (
           <section key={section.heading} className="mt-8">

@@ -9,6 +9,8 @@ export const OPERATOR = {
 } as const;
 
 export const LEGAL_LAST_UPDATED = "13 November 2026";
+/** The privacy notice changed for drone surveys (BL-088 / SPEC-035 F1); the terms did not. */
+export const PRIVACY_LAST_UPDATED = "1 December 2026";
 
 /** One titled part of a legal document: paragraphs, then an optional list. */
 export type LegalSection = { heading: string; paragraphs: readonly string[]; items?: readonly string[] };

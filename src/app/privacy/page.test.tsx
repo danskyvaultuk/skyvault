@@ -10,7 +10,8 @@ describe("/privacy (BL-057 / SPEC-024 Part A)", () => {
     expect(html).toContain("Dan Weeks, a sole trader trading as SkyVault");
     expect(html).toContain("controller");
     expect(html).toContain("dan@skyvaultuk.com");
-    expect(html).toContain("Last updated 13 November 2026");
+    // Updated for drone surveys (BL-088); the terms keep their own date.
+    expect(html).toContain("Last updated 1 December 2026");
   });
 
   it("A2: lists each kind of personal data, its purpose and its lawful basis", () => {
