@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import type { ReactElement, ReactNode } from "react";
+import { readFileSync } from "node:fs";
+import { ReportDocument } from "./pdf";
+import { DRONE_REPORT_LABEL } from "./droneSurveyView";
+import type { ReportAnalysis } from "./claude";
+
+// A drone survey's report says so, in the PDF and on the web (BL-088 / SPEC-035 D2).
+const ANALYSIS = {
+  condition_score: 7, confidence: "medium", estimated_remaining_life_years: 10, urgent_action_required: false,
+  defects: [], recommendations: ["Clear the gutters."], surveyor_notes: "Fair.",
+} as unknown as ReportAnalysis;
+
+type Props = { children?: ReactNode };
+function textOf(node: ReactNode): string {
+  if (node === null || node === undefined || typeof node === "boolean") return "";
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join("");
+  if (typeof node === "object" && "props" in node) return textOf((node as ReactElement<Props>).props.children);
+  return "";
+}
+
+const doc = (isDrone?: boolean) =>
+  textOf(ReportDocument({ analysis: ANALYSIS, address: "1 Fore Street", postcode: "TQ9 5RP", generatedAt: "1 December 2026", imageBase64s: [], isDrone }));
+
+describe("the drone label (BL-088 / SPEC-035 D2)", () => {
+  it("is in a drone survey's PDF", () => {
+    expect(DRONE_REPORT_LABEL).toBe("Photos taken by drone by SkyVault");
+    expect(doc(true)).toContain(DRONE_REPORT_LABEL);
+  });
+
+  it("is not in a customer's own survey's PDF", () => {
+    expect(doc(false)).not.toContain(DRONE_REPORT_LABEL);
+    expect(doc()).not.toContain(DRONE_REPORT_LABEL);
+  });
+
+  it("is passed for drone surveys by the pipeline and the admin's correction, and shown on the web report", () => {
+    expect(readFileSync("src/lib/pipeline.ts", "utf8")).toContain('survey.type === "drone_capture"\n    );');
+    expect(readFileSync("src/lib/reportReview.ts", "utf8")).toContain('survey.type === "drone_capture"\n    );');
+    const web = readFileSync("src/app/(customer)/surveys/[id]/report/page.tsx", "utf8");
+    expect(web).toContain('survey.type === "drone_capture" && <p');
+    expect(web).toContain("{DRONE_REPORT_LABEL}");
+  });
+});

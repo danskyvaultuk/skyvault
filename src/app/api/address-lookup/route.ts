@@ -50,5 +50,6 @@ export async function GET(req: Request) {
   }
 
   await recordAddressLookup(session.user.id);
-  return NextResponse.json({ addresses: outcome.addresses });
+  // The property form's shape only; the district is for the drone area check (BL-088), not the browser.
+  return NextResponse.json({ addresses: outcome.addresses.map(({ address, town, postcode }) => ({ address, town, postcode })) });
 }

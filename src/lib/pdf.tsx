@@ -1,5 +1,6 @@
 import { Document, Page, Text, View, StyleSheet, renderToBuffer, Image } from "@react-pdf/renderer";
 import { PDF_FOOTER_LINE, REPORT_DISCLAIMER, TERMS_REFERENCE } from "@/content/legal/disclaimer";
+import { DRONE_REPORT_LABEL } from "@/lib/droneSurveyView";
 import React from "react";
 import type { ReportAnalysis } from "./claude";
 import { roofContextSummaryLines, type RoofContext } from "./roofContext";
@@ -147,6 +148,7 @@ export function ReportDocument({
   customerNotes,
   roofContext,
   photoRoofParts,
+  isDrone,
 }: {
   analysis: ReportAnalysis;
   address: string;
@@ -156,6 +158,8 @@ export function ReportDocument({
   customerNotes?: string | null;
   roofContext?: RoofContext | null;
   photoRoofParts?: readonly (readonly string[])[];
+  /** A drone survey's report says so (BL-088 / SPEC-035 D2). */
+  isDrone?: boolean;
 }) {
   const defects = customerDefectSections(analysis.defects, photoRoofParts ?? []);
   const assessmentGaps = customerAssessmentGaps(analysis.review_flags ?? []);
@@ -171,6 +175,7 @@ export function ReportDocument({
           <Text style={styles.subtitle}>
             {address}, {postcode} · Generated {generatedAt}
           </Text>
+          {isDrone && <Text style={styles.subtitle}>{DRONE_REPORT_LABEL}</Text>}
         </View>
 
         {/* Urgent action banner */}
@@ -309,14 +314,15 @@ export async function renderReportPDF(
   imageBase64s?: string[],
   customerNotes?: string | null,
   roofContext?: RoofContext | null,
-  photoRoofParts?: readonly (readonly string[])[]
+  photoRoofParts?: readonly (readonly string[])[],
+  isDrone?: boolean
 ): Promise<Buffer> {
   const generatedAt = new Date().toLocaleDateString("en-GB", {
     day: "numeric", month: "long", year: "numeric",
   });
 
   const element = React.createElement(ReportDocument, {
-    analysis, address, postcode, generatedAt, imageBase64s, customerNotes, roofContext, photoRoofParts,
+    analysis, address, postcode, generatedAt, imageBase64s, customerNotes, roofContext, photoRoofParts, isDrone,
   }) as unknown as React.ReactElement<import("@react-pdf/renderer").DocumentProps>;
 
   const buffer = await renderToBuffer(element);

@@ -91,7 +91,8 @@ export async function runAnalysisPipeline(surveyId: string) {
       imageData.map((d) => d.base64),
       survey.notes,
       roofContext,
-      survey.images.map((img) => img.roofParts)
+      survey.images.map((img) => img.roofParts),
+      survey.type === "drone_capture"
     );
 
     // ── Step 6: Upload PDF to S3 ───────────────────────────────────────────

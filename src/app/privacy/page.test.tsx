@@ -31,7 +31,7 @@ describe("/privacy (BL-057 / SPEC-024 Part A)", () => {
   it("A3: names each outside service and what it receives", () => {
     for (const service of [
       "Anthropic (AI analysis): your roof photos, survey notes and roof answers",
-      "Amazon Web Services: storage for your photos and report PDFs",
+      "Amazon Web Services: storage for your photos, including drone photos, and report PDFs",
       "Neon: our database",
       "Ideal Postcodes: the postcode you search for",
       "Resend: your email address",
@@ -52,5 +52,18 @@ describe("/privacy (BL-057 / SPEC-024 Part A)", () => {
     for (const right of ["access", "rectification", "erasure", "Restrict or object", "portability"]) expect(html).toContain(right);
     expect(html).toContain("Information Commissioner's Office (ICO)");
     expect(html).toContain("only the cookies needed to sign you in and keep you signed in");
+  });
+});
+
+describe("privacy notice — drone surveys (BL-088 / SPEC-035 F1)", () => {
+  it("lists the drone request's details and the drone photos, with purpose and lawful basis", () => {
+    expect(html).toContain("Drone survey requests: the phone number, preferred days or times and note you give us, to arrange the visit. Lawful basis: contract, at your request.");
+    expect(html).toContain("Drone photos of your property taken by SkyVault: to analyse your roof and write your report. They are stored and analysed like the photos you upload. Lawful basis: contract.");
+  });
+
+  it("says drone photos go to the AI provider and storage, and the postcode is checked for the drone area", () => {
+    expect(html).toContain("This includes drone photos we take of your roof.");
+    expect(html).toContain("storage for your photos, including drone photos");
+    expect(html).toContain("your property's postcode when you ask for a drone survey");
   });
 });

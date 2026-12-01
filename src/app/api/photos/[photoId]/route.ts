@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { deleteStoredObject } from "@/lib/r2";
 import { reportError } from "@/lib/monitoring";
+import { photoLimitsFor } from "@/lib/photoLimits";
 
 // Removes one saved photo (BL-086 / SPEC-034 B2, B3). Only the survey's owner
 // or an admin may, and only while the survey is a draft: once it has been sent
@@ -17,12 +18,14 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ phot
   const { photoId } = await params;
   const image = await prisma.image.findUnique({
     where: { id: photoId },
-    include: { survey: { select: { id: true, customerId: true, status: true } } },
+    include: { survey: { select: { id: true, customerId: true, status: true, type: true } } },
   });
   if (!image) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const isOwner = image.survey.customerId === session.user.id;
-  if (!isOwner && session.user.role !== "admin") {
+  // A drone survey's photos are the owner-operator's: only an admin removes them (BL-088).
+  const ownerMayRemove = isOwner && photoLimitsFor(image.survey.type).uploader === "owner-or-admin";
+  if (!ownerMayRemove && session.user.role !== "admin") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   if (image.survey.status !== "draft") {
