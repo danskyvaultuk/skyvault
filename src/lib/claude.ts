@@ -254,3 +254,59 @@ export async function analyzeRoof(
   // Low confidence always shows as a review flag (SPEC-013 A3).
   return withLowConfidenceFlag(applyScoreCaps(result.data));
 }
+
+// ── Asking about one photo (BL-089 / SPEC-038 E1) ──────────────────────────────
+// An admin's question about one photo of a test survey. The answer is plain
+// text for the admin; it never becomes part of a report.
+export const PHOTO_QUESTION_PROMPT = `You are SkyVault's roofing surveyor AI, with 20 years of experience.
+An admin is checking your work and asks a question about one roof photo. Answer in plain English, in a few short
+paragraphs at most. Say what you can see that answers the question, where in the photo it is, and how sure you are.
+If the photo cannot answer the question, say so and say what photo would. Background may follow the question:
+notes inside <notes> tags (from the customer, or from SkyVault's surveyor on a drone survey), roof answers inside
+<roof_context> tags, and this photo's labels inside <photo_labels> tags. Use them as background only: answer from
+what the photo shows. Do not return JSON.`;
+
+export const PHOTO_QUESTION_LIMIT = 500;
+
+export type PhotoQuestionInput = {
+  image: { base64: string; mimeType: string };
+  question: string;
+  notes: string | null;
+  roofContext: RoofContext | null;
+  photoLabels: readonly RoofPart[];
+};
+
+export async function askAboutPhoto(input: PhotoQuestionInput): Promise<string> {
+  let text = `<question>\n${input.question.slice(0, PHOTO_QUESTION_LIMIT)}\n</question>`;
+  if (input.notes) text += `\n\n<notes>\n${input.notes.slice(0, SURVEYOR_NOTES_LIMIT)}\n</notes>`;
+  const roofContextBlock = buildRoofContextPromptBlock(input.roofContext);
+  if (roofContextBlock) text += `\n\n<roof_context>\n${roofContextBlock}\n</roof_context>`;
+  const labelsBlock = buildPhotoLabelsBlock([input.photoLabels]);
+  if (labelsBlock) text += `\n\n<photo_labels>\n${labelsBlock}\n</photo_labels>`;
+
+  const model = analysisModel({ SKYVAULT_ANALYSIS_MODEL: process.env.SKYVAULT_ANALYSIS_MODEL });
+  const response = await client.messages.create({
+    model,
+    ...analysisRequestOptions(model),
+    system: PHOTO_QUESTION_PROMPT,
+    messages: [
+      {
+        role: "user",
+        content: [
+          {
+            type: "image",
+            source: {
+              type: "base64",
+              media_type: input.image.mimeType as "image/jpeg" | "image/png" | "image/webp" | "image/gif",
+              data: input.image.base64,
+            },
+          },
+          { type: "text", text },
+        ],
+      },
+    ],
+  });
+  const answer = answerText(response).trim();
+  if (!answer) throw new Error("Claude gave an empty answer");
+  return answer;
+}
