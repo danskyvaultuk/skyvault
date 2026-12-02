@@ -1,4 +1,4 @@
-import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, CopyObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 // AWS S3 client — credentials come from environment variables set by Terraform output
@@ -61,4 +61,12 @@ export async function uploadBuffer(key: string, body: Buffer, contentType: strin
  */
 export async function deleteStoredObject(key: string): Promise<void> {
   await r2.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: key }));
+}
+
+/**
+ * Copies a stored object to a new key inside storage, e.g. a customer's photo
+ * into a test copy (BL-089 / SPEC-040). The original is only read.
+ */
+export async function copyStoredObject(fromKey: string, toKey: string): Promise<void> {
+  await r2.send(new CopyObjectCommand({ Bucket: BUCKET, CopySource: encodeURI(`${BUCKET}/${fromKey}`), Key: toKey }));
 }

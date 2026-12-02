@@ -21,6 +21,7 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
       "Roofer introduction requests: when you ask to be put in touch with a roofer, to pass your request on. Lawful basis: contract, at your request.",
       "Drone survey requests: the phone number, preferred days or times and note you give us, to arrange the visit. Lawful basis: contract, at your request.",
       "Drone photos of your property taken by SkyVault: to analyse your roof and write your report. They are stored and analysed like the photos you upload. Lawful basis: contract.",
+      "Checking our AI's accuracy: we may copy a survey's photos, notes and roof answers into a private test area that only SkyVault staff can see, to check and improve how accurately our AI analyses roofs. Copies never include your name or address, are never shown to anyone else or used for your report, and are deleted when the survey, its property or your account is deleted. Lawful basis: our legitimate interest in making our reports accurate. You can object by emailing us.",
       "Technical records of errors and sign-ins: to keep the service working and secure. Lawful basis: our legitimate interest in running a reliable, secure service.",
     ],
   },
@@ -30,7 +31,7 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
       "We do not sell your data. We use these services to run SkyVault, and each receives only what it needs:",
     ],
     items: [
-      "Anthropic (AI analysis): your roof photos, survey notes and roof answers, to analyse the roof. This includes drone photos we take of your roof.",
+      "Anthropic (AI analysis): your roof photos, survey notes and roof answers, to analyse the roof. This includes drone photos we take of your roof. It also includes copies we analyse again when checking our AI's accuracy.",
       "Amazon Web Services: storage for your photos, including drone photos, and report PDFs.",
       "Neon: our database, which holds your account, properties, surveys and reports.",
       "Ideal Postcodes: the postcode you search for, to list the addresses at it, and your property's postcode when you ask for a drone survey, to check it is in the area we cover.",
@@ -55,7 +56,7 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
   {
     heading: "How long we keep it",
     paragraphs: [
-      "We keep your photos, reports and account details while your account exists. If you ask us to delete your data or close your account, we delete it within 30 days. Copies in backups are removed as those backups expire.",
+      "We keep your photos, reports and account details while your account exists. If you ask us to delete your data or close your account, we delete it within 30 days. Any test copies of your surveys are deleted with the survey, property or account they came from. Copies in backups are removed as those backups expire.",
     ],
   },
   {

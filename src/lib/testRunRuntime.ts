@@ -60,24 +60,25 @@ export function buildTestRunService(): TestRunService {
   });
 }
 
+/** What deleting a test survey reads: its property, photos and run PDFs (SPEC-038 F2, SPEC-040 D1). */
+export const TEST_SURVEY_DELETION_SELECT = {
+  id: true, isTest: true,
+  property: { select: { id: true, isTest: true } },
+  images: { select: { s3Key: true } },
+  testRuns: { select: { pdfS3Key: true } },
+} as const;
+
+/** Deleting the test property deletes its survey too; a real property is never deleted. */
+export async function deleteTestSurveyRecords(surveyId: string, testPropertyId: string | null): Promise<void> {
+  if (testPropertyId) await prisma.property.delete({ where: { id: testPropertyId } });
+  else await prisma.survey.delete({ where: { id: surveyId } });
+}
+
 export function buildTestSurveyDeletion(): TestSurveyDeletion {
   return new TestSurveyDeletion({
-    findSurvey: (id) =>
-      prisma.survey.findUnique({
-        where: { id },
-        select: {
-          id: true, isTest: true,
-          property: { select: { id: true, isTest: true } },
-          images: { select: { s3Key: true } },
-          testRuns: { select: { pdfS3Key: true } },
-        },
-      }),
+    findSurvey: (id) => prisma.survey.findUnique({ where: { id }, select: TEST_SURVEY_DELETION_SELECT }),
     deleteStoredObject,
-    // Deleting the test property deletes its survey too; a real property is never deleted.
-    deleteRecords: async (surveyId, testPropertyId) => {
-      if (testPropertyId) await prisma.property.delete({ where: { id: testPropertyId } });
-      else await prisma.survey.delete({ where: { id: surveyId } });
-    },
+    deleteRecords: deleteTestSurveyRecords,
     reportFailure: (err, surveyId) => reportError(err, { what: "test-survey-delete-failed", surveyId }),
   });
 }

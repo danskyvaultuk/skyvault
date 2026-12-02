@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { buildTestCopyRemoval } from "@/lib/testSurveyCopyRuntime";
 
 const updateSchema = z.object({
   address: z.string().min(5).optional(),
@@ -63,6 +64,12 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
   });
   if (activeSurveys > 0) {
     return NextResponse.json({ error: "Property has active surveys" }, { status: 409 });
+  }
+
+  // Test copies of this property's surveys go first, stored files included (BL-089 / SPEC-040 D1, D2).
+  const copies = await buildTestCopyRemoval().removeCopiesOf({ propertyId: id });
+  if (!copies.ok) {
+    return NextResponse.json({ error: "Couldn't delete the property just now. Nothing was deleted; please try again." }, { status: 502 });
   }
 
   await prisma.property.delete({ where: { id } });

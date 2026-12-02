@@ -13,6 +13,13 @@ export const RoofContextSchema = z.object({
 
 export type RoofContext = z.infer<typeof RoofContextSchema>;
 
+/** Stored roof answers read back with their schema; null when there are none or they do not parse (BL-089 / SPEC-040). */
+export function storedRoofContext(stored: unknown): RoofContext | null {
+  if (stored === null || stored === undefined) return null;
+  const parsed = RoofContextSchema.safeParse(stored);
+  return parsed.success ? parsed.data : null;
+}
+
 /**
  * Strips control characters and collapses whitespace on free-text fields.
  * Truncation to the schema's max length is enforced separately by Zod on write,

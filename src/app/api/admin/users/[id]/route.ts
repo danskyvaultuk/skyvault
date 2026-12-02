@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { buildTestCopyRemoval } from "@/lib/testSurveyCopyRuntime";
 import type { Role } from "@prisma/client";
 
 const VALID_ROLES: Role[] = ["customer", "roofer", "drone", "admin"];
@@ -41,6 +42,12 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   // Prevent admins from deleting themselves
   if (id === session.user.id) {
     return NextResponse.json({ error: "Cannot delete your own account" }, { status: 400 });
+  }
+
+  // Test copies of this customer's surveys go first, stored files included (BL-089 / SPEC-040 D1, D2).
+  const copies = await buildTestCopyRemoval().removeCopiesOf({ customerId: id });
+  if (!copies.ok) {
+    return NextResponse.json({ error: "Couldn't remove this customer's test copies. Nothing was deleted; please try again." }, { status: 502 });
   }
 
   await prisma.user.delete({ where: { id } });

@@ -5,6 +5,7 @@ import { REAL_SURVEYS } from "@/lib/testSurvey";
 import Link from "next/link";
 import { reviewStatus } from "@/lib/reviewStatus";
 import { journeys } from "@/lib/journeys";
+import { CopyToTestButton } from "./copy-to-test-button";
 
 const STATUS_COLOURS: Record<string, string> = {
   draft:     "bg-gray-100 text-gray-600",
@@ -78,8 +79,10 @@ export default async function AdminSurveysPage() {
                 <td className="px-5 py-3 text-gray-400 text-xs">
                   {new Date(s.createdAt).toLocaleDateString("en-GB")}
                 </td>
-                <td className="px-5 py-3">
+                <td className="px-5 py-3 space-y-2">
                   {s.report && <ReportLinks surveyId={s.id} report={s.report} />}
+                  {/* Re-run a customer's photos in the workbench (BL-089 / SPEC-040 A1). */}
+                  {s._count.images > 0 && <CopyToTestButton surveyId={s.id} />}
                 </td>
               </tr>
             ))}

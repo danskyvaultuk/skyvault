@@ -58,3 +58,19 @@ describe("deleting a test survey (SPEC-038 F2)", () => {
     expect(storedKeys(SURVEY)).toEqual(["photos/a.jpg", "photos/b.jpg", "surveys/survey-1/test-runs/r1.pdf"]);
   });
 });
+
+describe("deleting a copy of a customer's survey (SPEC-040 B2)", () => {
+  it("removes only the copy's own stored files, never the original's, and only the copy's records", async () => {
+    const copy: TestSurveyForDeletion = {
+      id: "copy-1", isTest: true, property: { id: "copy-prop", isTest: true },
+      images: [{ s3Key: "surveys/copy-1/images/new-1.jpg" }],
+      testRuns: [{ pdfS3Key: "surveys/copy-1/test-runs/r1.pdf" }],
+    };
+    deps.findSurvey.mockResolvedValue(copy);
+    await deletion().delete(admin, "copy-1");
+    const deleted = deps.deleteStoredObject.mock.calls.map((c) => c[0] as string);
+    expect(deleted).toEqual(["surveys/copy-1/images/new-1.jpg", "surveys/copy-1/test-runs/r1.pdf"]);
+    expect(deleted.every((key) => key.startsWith("surveys/copy-1/"))).toBe(true);
+    expect(deps.deleteRecords).toHaveBeenCalledWith("copy-1", "copy-prop");
+  });
+});

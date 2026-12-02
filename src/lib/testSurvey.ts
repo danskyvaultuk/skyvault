@@ -207,3 +207,9 @@ export function differedLabel(differed: Differences | null): string {
   const words = changed.length === 1 ? changed[0] : `${changed.slice(0, -1).join(", ")} and ${changed[changed.length - 1]}`;
   return `${words[0].toUpperCase()}${words.slice(1)} changed`;
 }
+
+/** Says a test survey is a copy of a customer's, and when it was copied (BL-089 / SPEC-040 C1). */
+export function copyNote(copiedAt: Date): string {
+  const when = copiedAt.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });
+  return `A copy of a customer's survey, made ${when}. The customer's survey is unchanged.`;
+}
