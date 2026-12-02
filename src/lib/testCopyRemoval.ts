@@ -1,8 +1,10 @@
 // Removing test copies with the customer's data (BL-089 / SPEC-040 D1, D2).
 // Before a customer's account or property is deleted, every test copy of their
-// surveys goes: storage first for every copy, then the records. If any stored
-// file cannot be deleted, no record is deleted and the caller refuses its own
-// deletion, so nothing is left behind and it can be tried again.
+// surveys goes, one copy at a time: its stored files first, then its records.
+// If a copy's stored files cannot be deleted, that copy keeps its records (so
+// no file is ever left without a record pointing at it), the copies before it
+// are already fully gone, and the caller refuses its own deletion so it can be
+// tried again.
 import { storedKeys, type TestSurveyForDeletion } from "@/lib/testSurveyDeletion";
 
 export type CopyScope = { customerId: string } | { propertyId: string };
@@ -29,8 +31,8 @@ export class TestCopyRemoval {
         this.deps.reportFailure(err, copy.id);
         return { ok: false };
       }
+      await this.deps.deleteRecords(copy.id, copy.property.isTest ? copy.property.id : null);
     }
-    for (const copy of copies) await this.deps.deleteRecords(copy.id, copy.property.isTest ? copy.property.id : null);
     return { ok: true, removed: copies.length };
   }
 }
