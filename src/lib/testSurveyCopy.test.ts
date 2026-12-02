@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
-import { TestSurveyCopy, copyName, type SurveyToCopy, type TestSurveyCopyDeps } from "./testSurveyCopy";
+import { TestSurveyCopy, copiedRoofContext, copyName, type SurveyToCopy, type TestSurveyCopyDeps } from "./testSurveyCopy";
 
 // Copying a customer's survey into a test survey (BL-089 / SPEC-040 A2–A5, B1).
 const NOW = new Date("2026-12-02T15:00:00Z");
@@ -10,7 +10,7 @@ function original(over: Partial<SurveyToCopy> = {}): SurveyToCopy {
     isTest: false,
     type: "drone_capture",
     notes: "Leak above the back bedroom",
-    roofContext: { material: "slate", weather: { postcode: "TQ9" } },
+    roofContext: { material: "slate", problemAreas: "Back valley" },
     images: [
       { s3Key: "surveys/cust-survey-abc123/images/one.jpg", mimeType: "image/jpeg", sizeBytes: 100, validationStatus: "valid", sortOrder: 0, roofParts: ["front"], aspect: "south", captureMethod: "upload", taggedAt: NOW },
       { s3Key: "surveys/cust-survey-abc123/images/two.png", mimeType: "image/png", sizeBytes: 200, validationStatus: "valid", sortOrder: 1, roofParts: ["chimney", "flashing"], aspect: null, captureMethod: null, taggedAt: null },
@@ -46,9 +46,11 @@ describe("copying (SPEC-040 A2, A3)", () => {
     expect(deps.createCopy).toHaveBeenCalledWith({
       adminId: "admin-1",
       name: "Copy of customer survey abc123 · 2 Dec 2026",
+      address: "Copy of customer survey abc123 · 2 Dec 2026",
+      postcode: "",
       type: "drone_capture",
       notes: "Leak above the back bedroom",
-      roofContext: { material: "slate", weather: { postcode: "TQ9" } },
+      roofContext: { material: "slate", problemAreas: "Back valley" },
       copiedFromId: "cust-survey-abc123",
     });
     expect(deps.copyStoredObject.mock.calls).toEqual([
@@ -67,7 +69,13 @@ describe("copying (SPEC-040 A2, A3)", () => {
   it("A2, A3: the name says it is a copy, with a reference and the date, and nothing about the customer; no file name or report is copied", async () => {
     await service().copy(admin, "cust-survey-abc123");
     const created = deps.createCopy.mock.calls[0][0];
-    expect(Object.keys(created).sort()).toEqual(["adminId", "copiedFromId", "name", "notes", "roofContext", "type"]);
+    expect(Object.keys(created).sort()).toEqual(["address", "adminId", "copiedFromId", "name", "notes", "postcode", "roofContext", "type"]);
+    // The test property holds the copy's name and no postcode: never the customer's name, address or postcode.
+    expect(created.address).toBe(created.name);
+    expect(created.postcode).toBe("");
+    for (const value of [created.name, created.address, created.postcode]) {
+      expect(value).not.toMatch(/Fore Street|TQ9|Pat|pat@example\.com/);
+    }
     const [, photos] = deps.addPhotos.mock.calls[0];
     for (const p of photos) expect(p).not.toHaveProperty("originalFilename");
     expect(copyName("xyz-987654", NOW)).toBe("Copy of customer survey 987654 · 2 Dec 2026");
@@ -108,5 +116,30 @@ describe("the original untouched (SPEC-040 B1)", () => {
     for (const [key] of deps.deleteStoredObject.mock.calls) expect(originalKeys).not.toContain(key);
     for (const [, to] of deps.copyStoredObject.mock.calls) expect(originalKeys).not.toContain(to);
     expect(deps.deleteCopy).not.toHaveBeenCalledWith("cust-survey-abc123");
+  });
+});
+
+describe("the roof answers read back (SPEC-040 invariant)", () => {
+  it("copies roof answers that match their schema, and none when they do not", () => {
+    expect(copiedRoofContext({ material: "tile", slopeCount: 2 })).toEqual({ material: "tile", slopeCount: 2 });
+    expect(copiedRoofContext({ material: "thatch" })).toBeNull();
+    expect(copiedRoofContext(null)).toBeNull();
+  });
+});
+
+describe("no write to the original (SPEC-040 B1)", () => {
+  it("writes only the new copy: its own records, its own photos and, on failure, its own test property", async () => {
+    deps.copyStoredObject.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("storage down"));
+    await service().copy(admin, "cust-survey-abc123");
+    deps.copyStoredObject.mockReset().mockResolvedValue(undefined);
+    await service().copy(admin, "cust-survey-abc123");
+    for (const [surveyId] of deps.addPhotos.mock.calls) expect(surveyId).toBe("copy-1");
+    for (const [propertyId] of deps.deleteCopy.mock.calls) expect(propertyId).toBe("prop-1");
+    // The one place the original is named is the copy's own link to it.
+    for (const [created] of deps.createCopy.mock.calls) {
+      const { copiedFromId, ...rest } = created;
+      expect(copiedFromId).toBe("cust-survey-abc123");
+      expect(JSON.stringify(rest)).not.toContain("cust-survey-abc123");
+    }
   });
 });

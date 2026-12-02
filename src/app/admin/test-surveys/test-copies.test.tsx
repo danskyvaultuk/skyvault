@@ -82,13 +82,13 @@ describe("the privacy notice (SPEC-040 E1–E3)", () => {
     expect(notice).toContain("Checking our AI&#x27;s accuracy");
     expect(notice).toContain("private test area that only SkyVault staff can see");
     expect(notice).toContain("never include your name or address");
-    expect(notice).toContain("deleted when the survey&#x27;s property or your account is deleted");
+    expect(notice).toContain("deleted when the survey, its property or your account is deleted");
     expect(notice).toContain("Lawful basis: our legitimate interest in making our reports accurate");
   });
 
   it("E2: says Anthropic receives the copies, and how long copies are kept", () => {
     expect(notice).toContain("It also includes copies we analyse again when checking our AI&#x27;s accuracy");
-    expect(notice).toContain("Any test copies of your surveys are deleted with the property or account they came from");
+    expect(notice).toContain("Any test copies of your surveys are deleted with the survey, property or account they came from");
   });
 
   it("E3: shows the new date", () => {

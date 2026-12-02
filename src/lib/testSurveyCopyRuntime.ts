@@ -1,7 +1,6 @@
 // Wires copying a customer's survey into a test survey, and removing copies
 // with the customer's data (BL-089 / SPEC-040), to the database and storage.
 // Failures are reported with survey ids only, never personal data.
-import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { copyStoredObject, deleteStoredObject } from "@/lib/r2";
 import { reportError } from "@/lib/monitoring";
@@ -9,10 +8,6 @@ import { issuePhotoKey } from "@/lib/photoKeys";
 import { TestSurveyCopy } from "@/lib/testSurveyCopy";
 import { TestCopyRemoval } from "@/lib/testCopyRemoval";
 import { TEST_SURVEY_DELETION_SELECT, deleteTestSurveyRecords } from "@/lib/testRunRuntime";
-
-/** A stored JSON value read from the original survey, written back unchanged. */
-const asJson = (value: unknown): Prisma.InputJsonValue | undefined =>
-  value === null || value === undefined ? undefined : (JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue);
 
 export function buildTestSurveyCopy(): TestSurveyCopy {
   return new TestSurveyCopy({
@@ -28,12 +23,12 @@ export function buildTestSurveyCopy(): TestSurveyCopy {
         },
       }),
     // One write: the test property and its test survey exist together or not at all.
-    createCopy: async ({ adminId, name, type, notes, roofContext, copiedFromId }) => {
+    createCopy: async ({ adminId, name, address, postcode, type, notes, roofContext, copiedFromId }) => {
       const property = await prisma.property.create({
         data: {
-          ownerId: adminId, address: name, postcode: "", isTest: true,
+          ownerId: adminId, address, postcode, isTest: true,
           surveys: {
-            create: { customerId: adminId, type, isTest: true, testName: name, notes, roofContext: asJson(roofContext), copiedFromId },
+            create: { customerId: adminId, type, isTest: true, testName: name, notes, roofContext: roofContext ?? undefined, copiedFromId },
           },
         },
         select: { id: true, surveys: { select: { id: true } } },
