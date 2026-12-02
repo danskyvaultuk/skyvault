@@ -8,6 +8,7 @@ import { customerDefectSections } from "@/lib/defectDisplay";
 import { customerAssessmentGaps, storedReviewFlags } from "@/lib/reviewFlags";
 import { contextHeadings, DRONE_REPORT_LABEL } from "@/lib/droneSurveyView";
 import { TEST_REPORT_BANNER, storedRunInputs, storedRunResult } from "@/lib/testSurvey";
+import { modelName } from "@/lib/testRunOptions";
 import { AssessmentGapsCard, DefectCard, RecommendationsCard } from "@/components/reports/report-sections";
 import { ScoreGauge } from "@/components/reports/score-gauge";
 import { ReportDisclaimer } from "@/components/legal/report-disclaimer";
@@ -55,7 +56,8 @@ export default async function TestRunReportPage({ params }: { params: Promise<{ 
         <p className="text-gray-500">{name} · {[run.survey.property.address, run.survey.property.postcode].filter(Boolean).join(", ")}</p>
         {isDrone && <p className="text-sm text-sky-700 font-medium mt-1">🚁 {DRONE_REPORT_LABEL}</p>}
         <p className="text-xs text-gray-400 mt-1">
-          Run {new Date(run.createdAt).toLocaleString("en-GB", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })} · {run.model}
+          Run {new Date(run.createdAt).toLocaleString("en-GB", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })} · {modelName(run.model)}
+          {run.customInstructions !== null && " · Edited instructions"}
         </p>
       </div>
 

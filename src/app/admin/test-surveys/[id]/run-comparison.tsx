@@ -2,6 +2,7 @@
 // what changed since the run before, and each complete run's result.
 import Link from "next/link";
 import { differedLabel, type ComparisonRow } from "@/lib/testSurvey";
+import { modelName } from "@/lib/testRunOptions";
 
 const SEVERITY = {
   critical: "bg-red-100 text-red-700",
@@ -29,7 +30,15 @@ function RunCard({ row, surveyId, pdfUrl }: { row: ComparisonRow; surveyId: stri
         <p className="font-medium text-gray-900">{when(row.createdAt)}</p>
         <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-700">{STATE[row.status]}</span>
       </div>
-      <p className="text-xs text-gray-500">{row.model} · {differedLabel(row.differed)}</p>
+      <p className="text-xs text-gray-500">{modelName(row.model)} · {differedLabel(row.differed)}</p>
+      {row.customInstructions === null ? (
+        <p className="text-xs text-gray-500">Standard instructions</p>
+      ) : (
+        <details className="text-xs">
+          <summary className="cursor-pointer text-amber-700 font-medium">Edited instructions</summary>
+          <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap bg-gray-50 border rounded p-2">{row.customInstructions}</pre>
+        </details>
+      )}
       {row.status === "failed" && <p className="text-red-600">{row.error ?? "The analysis failed"}</p>}
       {r && (
         <>

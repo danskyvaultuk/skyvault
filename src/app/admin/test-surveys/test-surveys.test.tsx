@@ -30,7 +30,9 @@ const { default: AdminLayout } = await import("../layout");
 const { default: ListPage } = await import("./page");
 const { default: WorkbenchPage } = await import("./[id]/page");
 const { default: RunReportPage } = await import("./[id]/runs/[runId]/page");
-const { RUNNING_MESSAGE } = await import("./[id]/workbench");
+const { RUNNING_MESSAGE, runRequestBody } = await import("./[id]/workbench");
+const { RUN_SETTINGS_NOTE, RESET_INSTRUCTIONS } = await import("./[id]/run-settings");
+const { SYSTEM_PROMPT, DRONE_SYSTEM_PROMPT } = await import("@/lib/analysisInstructions");
 
 const html = async (page: Promise<unknown>) => renderToStaticMarkup((await page) as ReactElement);
 const workbench = () => html(WorkbenchPage({ params: Promise.resolve({ id: "survey-1" }) }));
@@ -46,9 +48,9 @@ const RESULT = {
 const INPUTS = { notes: "Rear valley lead split", roofContext: { material: "slate" }, photoLabels: [["valley"]], photoCount: 1 };
 
 const RUNS = [
-  { id: "run-3", status: "failed", model: "claude-opus-5-5", inputs: INPUTS, result: null, error: "Claude declined", pdfS3Key: null, createdAt: new Date("2026-12-02T10:30:00Z") },
-  { id: "run-2", status: "complete", model: "claude-opus-5-5", inputs: { ...INPUTS, notes: "changed" }, result: { ...RESULT, condition_score: 5 }, error: null, pdfS3Key: "surveys/survey-1/test-runs/run-2.pdf", createdAt: new Date("2026-12-02T10:20:00Z") },
-  { id: "run-1", status: "complete", model: "claude-opus-5-5", inputs: INPUTS, result: RESULT, error: null, pdfS3Key: "surveys/survey-1/test-runs/run-1.pdf", createdAt: new Date("2026-12-02T10:10:00Z") },
+  { id: "run-3", status: "failed", model: "claude-opus-5-5", customInstructions: null, inputs: INPUTS, result: null, error: "Claude declined", pdfS3Key: null, createdAt: new Date("2026-12-02T10:30:00Z") },
+  { id: "run-2", status: "complete", model: "claude-opus-5-5", customInstructions: null, inputs: { ...INPUTS, notes: "changed" }, result: { ...RESULT, condition_score: 5 }, error: null, pdfS3Key: "surveys/survey-1/test-runs/run-2.pdf", createdAt: new Date("2026-12-02T10:20:00Z") },
+  { id: "run-1", status: "complete", model: "claude-opus-5-5", customInstructions: null, inputs: INPUTS, result: RESULT, error: null, pdfS3Key: "surveys/survey-1/test-runs/run-1.pdf", createdAt: new Date("2026-12-02T10:10:00Z") },
 ];
 
 function testSurvey(over: Record<string, unknown> = {}) {
@@ -209,5 +211,61 @@ describe("asking about a photo (SPEC-038 E1, E3)", () => {
     expect(page).toContain("Waiting for the answer…");
     expect(page).toContain("In the mortar, lower left.");
     expect(page).toContain("No answer: Claude&#x27;s answer was cut short");
+  });
+});
+
+// SPEC-039: a run's model and instructions.
+const escaped = (text: string) => renderToStaticMarkup(<>{text}</>);
+
+describe("choosing a run's model and instructions (SPEC-039 A4, B1)", () => {
+  it("A4: offers the models with the customers' model first, chosen and marked, and says it is this run only and costs more on a larger model", async () => {
+    delete process.env.SKYVAULT_ANALYSIS_MODEL;
+    const page = await workbench();
+    expect(page).toContain('<option value="claude-opus-5-5" selected="">Claude Opus 5.5 (customers&#x27; model)</option>');
+    for (const name of ["Claude Sonnet 5.5", "Claude Haiku 5.5", "Claude Fable 5.2"]) expect(page).toContain(`>${name}</option>`);
+    expect(page.indexOf("Claude Opus 5.5")).toBeLessThan(page.indexOf("Claude Sonnet 5.5"));
+    expect(page).toContain(escaped(RUN_SETTINGS_NOTE));
+    expect(RUN_SETTINGS_NOTE).toMatch(/next run only/);
+    expect(RUN_SETTINGS_NOTE).toMatch(/larger model costs more/);
+  });
+
+  it("B1: shows the style's standard instructions in an editable box, with the way back to them", async () => {
+    const customer = await workbench();
+    expect(customer).toContain("AI instructions (standard)");
+    expect(customer).toContain(escaped(SYSTEM_PROMPT));
+    expect(customer).toContain(RESET_INSTRUCTIONS);
+    mockSurveyFindUnique.mockResolvedValue(testSurvey({ type: "drone_capture" }));
+    expect(await workbench()).toContain(escaped(DRONE_SYSTEM_PROMPT));
+  });
+
+  it("B2: a run request sends the instructions only when they were edited", () => {
+    expect(JSON.parse(runRequestBody("claude-haiku-5-5", "std", "std"))).toEqual({ model: "claude-haiku-5-5" });
+    expect(JSON.parse(runRequestBody("claude-opus-5-5", "edited", "std"))).toEqual({ model: "claude-opus-5-5", instructions: "edited" });
+  });
+});
+
+describe("a run's model and instructions shown (SPEC-039 C1, C3)", () => {
+  it("C1: each run card names its model and standard or edited instructions, and an edited run's text can be read", async () => {
+    mockSurveyFindUnique.mockResolvedValue(
+      testSurvey({ testRuns: [{ ...RUNS[1], model: "claude-haiku-5-5", customInstructions: "Be strict about moss" }, RUNS[2]] })
+    );
+    const page = await workbench();
+    const edited = page.slice(page.indexOf('data-run="run-2"'), page.indexOf('data-run="run-1"'));
+    const standard = page.slice(page.indexOf('data-run="run-1"'));
+    expect(edited).toContain("Claude Haiku 5.5");
+    expect(edited).toContain("Model, instructions and notes changed");
+    expect(edited).toContain("Edited instructions");
+    expect(edited).toContain("Be strict about moss");
+    expect(standard).toContain("Claude Opus 5.5");
+    expect(standard).toContain("Standard instructions");
+  });
+
+  it("C3: a run's report shows its model, and says when its instructions were edited", async () => {
+    expect(await runReport()).toContain("Claude Opus 5.5");
+    expect(await runReport()).not.toContain("Edited instructions");
+    mockRunFindUnique.mockResolvedValue({ ...(await mockRunFindUnique()), model: "claude-fable-5-2", customInstructions: "Edited" });
+    const page = await runReport();
+    expect(page).toContain("Claude Fable 5.2");
+    expect(page).toContain("Edited instructions");
   });
 });
