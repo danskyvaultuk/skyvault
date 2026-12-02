@@ -38,6 +38,7 @@ beforeEach(() => {
     renderPdf: vi.fn(async () => Buffer.from("pdf")),
     upload: vi.fn(async () => undefined),
     model: vi.fn(() => "claude-opus-5-5"),
+    standardInstructions: vi.fn((from: string) => `standard ${from} instructions`),
     background: vi.fn((work: Promise<void>) => {
       pending.push(work);
     }),
@@ -57,6 +58,7 @@ describe("starting a run (SPEC-038 C1, C4)", () => {
       surveyId: "survey-1",
       model: "claude-opus-5-5",
       instructions: "customer",
+      customInstructions: null,
       inputs: { notes: "Leak by the chimney", roofContext: { material: "slate" }, photoLabels: [["chimney"], []], photoCount: 2 },
     });
   });
@@ -87,7 +89,8 @@ describe("processing a run (SPEC-038 C2, C3)", () => {
     await settle();
     expect(deps.preparePhotos).toHaveBeenCalledWith(survey().images);
     expect(deps.analyse).toHaveBeenCalledWith(
-      ["b64-0", "b64-1"], ["image/jpeg", "image/jpeg"], "Leak by the chimney", { material: "slate" }, [["chimney"], []], "customer"
+      ["b64-0", "b64-1"], ["image/jpeg", "image/jpeg"], "Leak by the chimney", { material: "slate" }, [["chimney"], []], "customer",
+      { model: "claude-opus-5-5" }
     );
   });
 
@@ -131,5 +134,63 @@ describe("run helpers", () => {
     expect(testRunPdfKey("s", "r")).toBe("surveys/s/test-runs/r.pdf");
     expect(failureReason(new Error("x".repeat(400)))).toHaveLength(300);
     expect(failureReason("plain")).toBe("plain");
+  });
+});
+
+describe("a run's model and instructions (SPEC-039 A1–A3, B2–B5)", () => {
+  it.each(["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"])(
+    "records %s and passes it to the analysis",
+    async (model) => {
+      expect(await service().start(admin, "survey-1", { model })).toEqual({ kind: "started", runId: "run-1" });
+      await settle();
+      expect(deps.createRun.mock.calls[0][0].model).toBe(model);
+      expect(deps.analyse.mock.calls[0][6]).toEqual({ model });
+    }
+  );
+
+  it("uses and records the customers' model when none is chosen", async () => {
+    deps.model.mockReturnValue("claude-sonnet-4-5");
+    await service().start(admin, "survey-1");
+    await settle();
+    expect(deps.createRun.mock.calls[0][0].model).toBe("claude-sonnet-4-5");
+    expect(deps.analyse.mock.calls[0][6]).toEqual({ model: "claude-sonnet-4-5" });
+  });
+
+  it("refuses a model off the list, creating no run and making no analysis", async () => {
+    const result = await service().start(admin, "survey-1", { model: "gpt-4" });
+    expect(result).toEqual({ kind: "invalid", error: "Choose a model from the list" });
+    expect(deps.createRun).not.toHaveBeenCalled();
+    expect(deps.analyse).not.toHaveBeenCalled();
+  });
+
+  it("sends edited instructions to the analysis and keeps them on the run, with the style still recorded", async () => {
+    deps.findSurvey.mockResolvedValue(survey({ type: "drone_capture" }));
+    await service().start(admin, "survey-1", { instructions: "Edited drone instructions" });
+    await settle();
+    expect(deps.standardInstructions).toHaveBeenCalledWith("surveyor");
+    expect(deps.createRun.mock.calls[0][0]).toMatchObject({ instructions: "surveyor", customInstructions: "Edited drone instructions" });
+    expect(deps.analyse.mock.calls[0][5]).toBe("surveyor");
+    expect(deps.analyse.mock.calls[0][6]).toEqual({ model: "claude-opus-5-5", instructions: "Edited drone instructions" });
+  });
+
+  it("runs the standard instructions, keeping no text, when the given ones equal them", async () => {
+    await service().start(admin, "survey-1", { instructions: "standard customer instructions" });
+    await settle();
+    expect(deps.createRun.mock.calls[0][0].customInstructions).toBeNull();
+    expect(deps.analyse.mock.calls[0][6]).toEqual({ model: "claude-opus-5-5" });
+  });
+
+  it("refuses empty and over-long instructions, creating no run", async () => {
+    expect(await service().start(admin, "survey-1", { instructions: "  " })).toEqual({ kind: "invalid", error: "The instructions can't be empty" });
+    expect((await service().start(admin, "survey-1", { instructions: "x".repeat(30001) })).kind).toBe("invalid");
+    expect(deps.createRun).not.toHaveBeenCalled();
+  });
+
+  it("fails the run with its reason when an edited run's answer does not match", async () => {
+    deps.analyse.mockRejectedValueOnce(new Error("Claude response failed validation: {}"));
+    await service().start(admin, "survey-1", { instructions: "Reply briefly" });
+    await settle();
+    expect(deps.failRun).toHaveBeenCalledWith("run-1", "Claude response failed validation: {}");
+    expect(deps.completeRun).not.toHaveBeenCalled();
   });
 });

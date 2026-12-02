@@ -5,6 +5,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { deleteStoredObject, uploadBuffer } from "@/lib/r2";
 import { analyzeRoof } from "@/lib/claude";
+import { standardInstructions } from "@/lib/analysisInstructions";
 import { renderReportPDF } from "@/lib/pdf";
 import { fetchSurveyPhotos } from "@/lib/surveyImages";
 import { analysisModel } from "@/lib/analysisModel";
@@ -51,6 +52,7 @@ export function buildTestRunService(): TestRunService {
     renderPdf: renderReportPDF,
     upload: uploadBuffer,
     model: currentModel,
+    standardInstructions,
     background: (work) => waitUntil(work),
     // Logged only: a test run alerts no one (SPEC-038 C3); the workbench shows the failure.
     logFailure: (err, surveyId) => console.error("[test-run-failed]", { surveyId }, err),

@@ -143,18 +143,21 @@ export type StoredRun = {
   id: string;
   status: "running" | "complete" | "failed";
   model: string;
+  /** Edited instructions, or null for the standard ones (SPEC-039 B2); null on every stage 1 run. */
+  customInstructions: string | null;
   inputs: unknown;
   result: unknown;
   error: string | null;
   createdAt: Date;
 };
 
-export type Differences = { notes: boolean; labels: boolean; roofAnswers: boolean };
+export type Differences = { model: boolean; instructions: boolean; notes: boolean; labels: boolean; roofAnswers: boolean };
 
 export type ComparisonRow = {
   id: string;
   status: StoredRun["status"];
   model: string;
+  customInstructions: string | null;
   createdAt: Date;
   error: string | null;
   /** What was given differently from the run before; null for the first run. */
@@ -162,9 +165,13 @@ export type ComparisonRow = {
   result: RunResult | null;
 };
 
-function differences(earlier: RunInputs | null, later: RunInputs | null): Differences | null {
+function differences(earlierRun: StoredRun, laterRun: StoredRun): Differences | null {
+  const earlier = storedRunInputs(earlierRun.inputs);
+  const later = storedRunInputs(laterRun.inputs);
   if (!earlier || !later) return null;
   return {
+    model: earlierRun.model !== laterRun.model,
+    instructions: earlierRun.customInstructions !== laterRun.customInstructions,
     notes: (earlier.notes ?? "") !== (later.notes ?? ""),
     labels: JSON.stringify(earlier.photoLabels) !== JSON.stringify(later.photoLabels),
     roofAnswers: JSON.stringify(earlier.roofContext) !== JSON.stringify(later.roofContext),
@@ -178,9 +185,10 @@ export function comparisonRows(runs: readonly StoredRun[]): ComparisonRow[] {
     id: run.id,
     status: run.status,
     model: run.model,
+    customInstructions: run.customInstructions,
     createdAt: run.createdAt,
     error: run.error,
-    differed: i === 0 ? null : differences(storedRunInputs(oldestFirst[i - 1].inputs), storedRunInputs(run.inputs)),
+    differed: i === 0 ? null : differences(oldestFirst[i - 1], run),
     result: run.status === "complete" ? storedRunResult(run.result) : null,
   }));
   return rows.reverse();
@@ -189,7 +197,10 @@ export function comparisonRows(runs: readonly StoredRun[]): ComparisonRow[] {
 /** Plain words for what changed, e.g. "Notes and labels changed". */
 export function differedLabel(differed: Differences | null): string {
   if (!differed) return "First run";
-  const changed = [differed.notes && "notes", differed.labels && "labels", differed.roofAnswers && "roof answers"].filter(
+  const changed = [
+    differed.model && "model",
+    differed.instructions && "instructions",
+    differed.notes && "notes", differed.labels && "labels", differed.roofAnswers && "roof answers"].filter(
     (x): x is string => typeof x === "string"
   );
   if (changed.length === 0) return "Same as the run before";
