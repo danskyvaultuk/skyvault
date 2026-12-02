@@ -85,6 +85,32 @@ export type AnalysisOverrides = { model?: string; instructions?: string };
 /** A surveyor's site notes reach the AI in full: the 2,000 characters a survey's notes may hold. */
 const SURVEYOR_NOTES_LIMIT = 2000;
 
+/** The request's text: the ask, then the notes, roof answers and photo labels each in their own tags. */
+function analysisPromptText(
+  photoCount: number,
+  customerNotes: string | undefined,
+  roofContext: RoofContext | null | undefined,
+  photoLabels: readonly (readonly RoofPart[])[] | null | undefined,
+  notesFrom: "customer" | "surveyor"
+): string {
+  let promptText = `Please analyse these ${photoCount} roof image(s) and return the JSON assessment.`;
+  if (customerNotes) {
+    promptText +=
+      notesFrom === "surveyor"
+        ? `\n\n<surveyor_site_notes>\n${customerNotes.slice(0, SURVEYOR_NOTES_LIMIT)}\n</surveyor_site_notes>`
+        : `\n\n<customer_notes>\n${customerNotes.slice(0, 500)}\n</customer_notes>`;
+  }
+  const roofContextBlock = buildRoofContextPromptBlock(roofContext);
+  if (roofContextBlock) {
+    promptText += `\n\n<roof_context>\n${roofContextBlock}\n</roof_context>`;
+  }
+  const photoLabelsBlock = buildPhotoLabelsBlock(photoLabels);
+  if (photoLabelsBlock) {
+    promptText += `\n\n<photo_labels>\n${photoLabelsBlock}\n</photo_labels>`;
+  }
+  return promptText;
+}
+
 // ── Main export ────────────────────────────────────────────────────────────────
 // base64Images: array of base64-encoded image strings (no data: prefix needed)
 // mimeTypes: matching array of MIME types e.g. "image/jpeg"
@@ -110,21 +136,7 @@ export async function analyzeRoof(
     },
   }));
 
-  let promptText = `Please analyse these ${base64Images.length} roof image(s) and return the JSON assessment.`;
-  if (customerNotes) {
-    promptText +=
-      notesFrom === "surveyor"
-        ? `\n\n<surveyor_site_notes>\n${customerNotes.slice(0, SURVEYOR_NOTES_LIMIT)}\n</surveyor_site_notes>`
-        : `\n\n<customer_notes>\n${customerNotes.slice(0, 500)}\n</customer_notes>`;
-  }
-  const roofContextBlock = buildRoofContextPromptBlock(roofContext);
-  if (roofContextBlock) {
-    promptText += `\n\n<roof_context>\n${roofContextBlock}\n</roof_context>`;
-  }
-  const photoLabelsBlock = buildPhotoLabelsBlock(photoLabels);
-  if (photoLabelsBlock) {
-    promptText += `\n\n<photo_labels>\n${photoLabelsBlock}\n</photo_labels>`;
-  }
+  const promptText = analysisPromptText(base64Images.length, customerNotes, roofContext, photoLabels, notesFrom);
 
   // The model is a setting (BL-067), Opus 5.5 by default, with the request shaped for it.
   const model = overrides.model ?? analysisModel({ SKYVAULT_ANALYSIS_MODEL: process.env.SKYVAULT_ANALYSIS_MODEL });
