@@ -84,7 +84,10 @@ describe("loadAdminDashboard — each count by its definition (BL-080 / SPEC-029
 
   it("photo refusals in the last 7 days, by reason", async () => {
     const d = await loadAdminDashboard(NOW);
-    expect(calls.refusalGroupBy).toHaveBeenCalledWith({ by: ["reason"], where: { createdAt: { gte: ago(7 * DAY) } }, _count: { _all: true } });
+    // Refusals on an admin's test survey photos are not counted (BL-089 / SPEC-038 F1).
+    expect(calls.refusalGroupBy).toHaveBeenCalledWith({
+      by: ["reason"], where: { createdAt: { gte: ago(7 * DAY) }, survey: { isTest: false } }, _count: { _all: true },
+    });
     expect(d.refusalsThisWeek).toEqual([{ reason: "too-blurry", count: 3 }, { reason: "too-small", count: 1 }]);
   });
 

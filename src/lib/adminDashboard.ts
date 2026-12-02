@@ -77,7 +77,7 @@ function groupQueries(now: Date) {
   const weekAgo = new Date(now.getTime() - WEEK_MS);
   return Promise.all([
     prisma.survey.groupBy({ by: ["status"], where: REAL_SURVEYS, _count: { _all: true } }),
-    prisma.photoRefusal.groupBy({ by: ["reason"], where: { createdAt: { gte: weekAgo } }, _count: { _all: true } }),
+    prisma.photoRefusal.groupBy({ by: ["reason"], where: { createdAt: { gte: weekAgo }, survey: REAL_SURVEYS }, _count: { _all: true } }),
     // Each limit's own counting rule, from its module, so the card cannot drift from the limit.
     prisma.survey.groupBy({ by: ["customerId"], where: { ...REAL_SURVEYS, ...analysesInWindow(now) }, _count: { _all: true } }),
     prisma.survey.groupBy({ by: ["customerId"], where: { ...REAL_SURVEYS, ...surveysCreatedInWindow(now) }, _count: { _all: true } }),
