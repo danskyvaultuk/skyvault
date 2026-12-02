@@ -140,3 +140,35 @@ describe("Drone request page — what was saved is shown again on reopening (BL-
     expect(html).toContain("Roof details added");
   });
 });
+
+describe("Drone request page — the photo checklist (BL-088 / SPEC-037 Part B)", () => {
+  const render = async () => renderToStaticMarkup((await RequestPage({ params: Promise.resolve({ id: "survey-9" }) })) as ReactElement);
+
+  it("B1, B3: an open draft request shows the drone checklist, ticked from the saved labels, with labelled upload areas", async () => {
+    const html = await render();
+    // The saved chimney photo covers Chimney and flashings (B3).
+    expect(html).toContain("1 of 8 done — missing: whole roof from above, front slope");
+    expect(html).toContain("Whole roof from above");
+    expect(html).toContain("Gutters and valleys");
+    expect(html).toContain("Not applicable to this roof");
+    expect(html).toContain("Anything else");
+    // The label grid stays (B3).
+    expect(html).toContain("tap a photo to label what it shows");
+  });
+
+  it("B4: Run analysis stays enabled with one photo while shots are missing", async () => {
+    const html = await render();
+    const button = html.match(/<button[^>]*>Run analysis \(1 photo\)<\/button>/)?.[0];
+    expect(button).toBeDefined();
+    expect(button).not.toContain('disabled=""');
+  });
+
+  it("B5: a cancelled request or a survey that has left draft shows no checklist", async () => {
+    mockSurvey.mockResolvedValue({ ...(await mockSurvey()), status: "analysing" });
+    expect(await render()).not.toContain("of 8 done");
+    mockSurvey.mockResolvedValue({ ...(await mockSurvey()), status: "draft", droneJob: { ...JOB, status: "cancelled" } });
+    const cancelled = await render();
+    expect(cancelled).not.toContain("of 8 done");
+    expect(cancelled).not.toContain("Whole roof from above");
+  });
+});
