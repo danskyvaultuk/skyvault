@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { REAL_PROPERTIES } from "@/lib/testSurvey";
 
 export default async function PropertiesPage() {
   const session = await auth();
   const properties = await prisma.property.findMany({
-    where: { ownerId: session!.user.id },
+    // Never an admin's test property (BL-089 / SPEC-038 F1).
+    where: { ownerId: session!.user.id, ...REAL_PROPERTIES },
     include: { surveys: { orderBy: { createdAt: "desc" }, take: 1 } },
     orderBy: { createdAt: "desc" },
   });

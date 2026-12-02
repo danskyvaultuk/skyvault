@@ -212,3 +212,20 @@ describe("POST /api/surveys/[id]/analyse — drone surveys (BL-088 / SPEC-035 C3
     expect(mockSurveyUpdateMany).toHaveBeenCalled();
   });
 });
+
+describe("a test survey (BL-089 / SPEC-038 C5)", () => {
+  it("is refused, even for an admin, so it never gets a held report", async () => {
+    mockAuth.mockResolvedValue({ user: { id: "admin-1", role: "admin" } });
+    mockSurveyFindUnique.mockResolvedValue(survey({ customerId: "admin-1", isTest: true }));
+    const res = await analyse();
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/Test surveys/);
+    expect(mockSurveyUpdateMany).not.toHaveBeenCalled();
+    expect(mockPipeline).not.toHaveBeenCalled();
+  });
+
+  it("a real survey is still analysed", async () => {
+    mockSurveyFindUnique.mockResolvedValue(survey({ isTest: false }));
+    expect((await analyse()).status).toBe(202);
+  });
+});

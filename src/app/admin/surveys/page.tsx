@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { REAL_SURVEYS } from "@/lib/testSurvey";
 import Link from "next/link";
 import { reviewStatus } from "@/lib/reviewStatus";
 import { journeys } from "@/lib/journeys";
@@ -19,6 +20,8 @@ export default async function AdminSurveysPage() {
   if (!session || session.user.role !== "admin") redirect("/login");
 
   const surveys = await prisma.survey.findMany({
+    // Test surveys have their own page (BL-089 / SPEC-038 F1).
+    where: REAL_SURVEYS,
     orderBy: { createdAt: "desc" },
     include: {
       property: true,

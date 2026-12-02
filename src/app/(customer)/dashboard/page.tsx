@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { REAL_PROPERTIES, REAL_SURVEYS } from "@/lib/testSurvey";
 import { journeys } from "@/lib/journeys";
 import { isReportReleased } from "@/lib/reportRelease";
 
@@ -25,11 +26,12 @@ export default async function CustomerDashboard() {
 
   const [properties, recentSurveys, activeClaims] = await Promise.all([
     prisma.property.findMany({
-      where: { ownerId: userId },
+      // Never an admin's test property or survey (BL-089 / SPEC-038 F1).
+      where: { ownerId: userId, ...REAL_PROPERTIES },
       orderBy: { createdAt: "desc" },
     }),
     prisma.survey.findMany({
-      where: { customerId: userId },
+      where: { customerId: userId, ...REAL_SURVEYS },
       orderBy: { createdAt: "desc" },
       take: 5,
       include: {

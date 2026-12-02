@@ -61,11 +61,12 @@ describe("loadAdminDashboard — each count by its definition (BL-080 / SPEC-029
 
   it("surveys: failed or stuck over 10 minutes, waiting to be analysed, this week, drafts with no photos", async () => {
     await loadAdminDashboard(NOW);
+    // Never an admin's test survey (BL-089 / SPEC-038 F1).
     expect(wheres(calls.surveyCount)).toEqual([
-      { OR: [{ status: "failed" }, { status: "analysing", updatedAt: { lt: ago(10 * 60 * 1000) } }] },
-      { status: "draft", images: { some: {} } },
-      { createdAt: { gte: ago(7 * DAY) } },
-      { status: "draft", images: { none: {} } },
+      { isTest: false, OR: [{ status: "failed" }, { status: "analysing", updatedAt: { lt: ago(10 * 60 * 1000) } }] },
+      { isTest: false, status: "draft", images: { some: {} } },
+      { isTest: false, createdAt: { gte: ago(7 * DAY) } },
+      { isTest: false, status: "draft", images: { none: {} } },
     ]);
   });
 
@@ -76,6 +77,8 @@ describe("loadAdminDashboard — each count by its definition (BL-080 / SPEC-029
 
   it("surveys by status, with every status present", async () => {
     const d = await loadAdminDashboard(NOW);
+    const statusQuery = calls.surveyGroupBy.mock.calls.map(([a]) => a as Args).find((a) => a.by?.[0] === "status");
+    expect(statusQuery?.where).toEqual({ isTest: false });
     expect(d.surveysByStatus).toEqual({ draft: 5, pending: 0, analysing: 0, complete: 7, failed: 0 });
   });
 
@@ -89,7 +92,10 @@ describe("loadAdminDashboard — each count by its definition (BL-080 / SPEC-029
     const d = await loadAdminDashboard(NOW);
     const limitQueries = calls.surveyGroupBy.mock.calls.map(([a]) => a as Args).filter((a) => a.by?.[0] === "customerId");
     // The limits' own rules, as the limits themselves use them.
-    expect(limitQueries.map((a) => a.where)).toEqual([analysesInWindow(NOW), surveysCreatedInWindow(NOW)]);
+    expect(limitQueries.map((a) => a.where)).toEqual([
+      { isTest: false, ...analysesInWindow(NOW) },
+      { isTest: false, ...surveysCreatedInWindow(NOW) },
+    ]);
     expect(analysesInWindow(NOW)).toEqual({ status: { in: ["analysing", "complete", "failed"] }, updatedAt: { gte: ago(DAY) } });
     expect(surveysCreatedInWindow(NOW)).toEqual({ createdAt: { gte: ago(DAY) } });
     expect(d.customersAtLimit).toBe(1);
@@ -100,7 +106,7 @@ describe("loadAdminDashboard — the lists (BL-080 / SPEC-029 B1)", () => {
   it("the last five surveys of any status, newest first, with their report id", async () => {
     await loadAdminDashboard(NOW);
     const [args] = calls.surveyFindMany.mock.calls[0] as [Record<string, unknown>];
-    expect(args.where).toBeUndefined();
+    expect(args.where).toEqual({ isTest: false });
     expect(args.orderBy).toEqual({ createdAt: "desc" });
     expect(args.take).toBe(5);
     expect(args.include).toMatchObject({ report: { select: { id: true } } });

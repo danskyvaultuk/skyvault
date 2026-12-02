@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { REAL_SURVEYS } from "@/lib/testSurvey";
 import { journeys } from "@/lib/journeys";
 import { surveyCreationLimitReached } from "@/lib/surveyLimit";
 import { SurveyNotesSchema } from "@/lib/surveyNotes";
@@ -24,7 +25,8 @@ export async function GET() {
         : { customerId: session.user.id };
 
   const surveys = await prisma.survey.findMany({
-    where,
+    // Never an admin's test survey (BL-089 / SPEC-038 F1).
+    where: { ...where, ...REAL_SURVEYS },
     include: { property: true, report: { select: { conditionScore: true, status: true } } },
     orderBy: { createdAt: "desc" },
   });
