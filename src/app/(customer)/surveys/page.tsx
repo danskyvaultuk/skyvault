@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { REAL_PROPERTIES, REAL_SURVEYS } from "@/lib/testSurvey";
 import { journeys } from "@/lib/journeys";
 import { isReportReleased } from "@/lib/reportRelease";
 
@@ -21,7 +22,8 @@ const BEING_CHECKED = { label: "Being checked", colour: "bg-amber-100 text-amber
 export default async function SurveysPage() {
   const session = await auth();
   const surveys = await prisma.survey.findMany({
-    where: { customerId: session!.user.id },
+    // Never an admin's test survey (BL-089 / SPEC-038 F1).
+    where: { customerId: session!.user.id, ...REAL_SURVEYS },
     orderBy: { createdAt: "desc" },
     include: {
       property: { select: { address: true, postcode: true } },

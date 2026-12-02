@@ -77,3 +77,14 @@ describe("contextHeadings, used by the web report and the PDF (BL-088 / SPEC-036
     expect(contextHeadings(undefined)).toEqual({ section: "What you told us", notes: "Concerns you mentioned" });
   });
 });
+
+describe("the TEST mark (BL-089 / SPEC-038 D2)", () => {
+  const testDoc = (isTest?: boolean) =>
+    textOf(ReportDocument({ analysis: ANALYSIS, address: "Barn roof", postcode: "", generatedAt: "2 December 2026", imageBase64s: [], isTest }));
+
+  it("is on a test run's PDF and on no other", () => {
+    expect(testDoc(true)).toContain("TEST REPORT — not sent to any customer");
+    expect(testDoc(false)).not.toContain("TEST REPORT");
+    expect(testDoc()).not.toContain("TEST REPORT");
+  });
+});

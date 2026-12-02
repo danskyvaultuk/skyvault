@@ -5,8 +5,9 @@ import { roofContextSummaryLines, type RoofContext } from "@/lib/roofContext";
 import { isReportReleased } from "@/lib/reportRelease";
 import { customerDefectSections } from "@/lib/defectDisplay";
 import { customerAssessmentGaps, storedReviewFlags } from "@/lib/reviewFlags";
-import { AssessmentGapsCard, DefectCard } from "@/components/reports/report-sections";
+import { AssessmentGapsCard, DefectCard, RecommendationsCard } from "@/components/reports/report-sections";
 import { AdminViewBar } from "@/components/reports/admin-view-bar";
+import { ScoreGauge } from "@/components/reports/score-gauge";
 import type { StoredDefect } from "@/lib/claude";
 import { RooferRequestSection } from "./roofer-request";
 import { notFound, redirect } from "next/navigation";
@@ -15,28 +16,6 @@ import { ReportDisclaimer } from "@/components/legal/report-disclaimer";
 import { DroneOfferCard } from "@/components/drone/drone-offer-card";
 import { offersDroneSurvey } from "@/lib/droneOffer";
 import { DRONE_REPORT_LABEL, contextHeadings } from "@/lib/droneSurveyView";
-
-function ScoreGauge({ score }: { score: number }) {
-  const colour =
-    score <= 3 ? "text-red-600" :
-    score <= 6 ? "text-amber-500" :
-    score <= 9 ? "text-blue-600" : "text-green-600";
-
-  const label =
-    score <= 3 ? "Replace soon" :
-    score <= 6 ? "Repair needed" :
-    score <= 9 ? "Maintenance recommended" : "Excellent condition";
-
-  return (
-    <div className="flex items-center gap-6">
-      <div className={`text-6xl font-bold ${colour}`}>{score}<span className="text-2xl text-gray-400">/10</span></div>
-      <div>
-        <p className={`text-lg font-semibold ${colour}`}>{label}</p>
-        <p className="text-sm text-gray-500">Roof condition score</p>
-      </div>
-    </div>
-  );
-}
 
 function BeingCheckedNotice({ surveyId }: { surveyId: string }) {
   return (
@@ -229,21 +208,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
       <DefectCard title="Defects found" defects={defects.other} />
 
       {/* Recommendations */}
-      {recommendations && recommendations.length > 0 && (
-        <div className="bg-white border rounded-xl mb-6 overflow-hidden">
-          <div className="px-5 py-4 border-b">
-            <h2 className="font-semibold text-gray-900">Recommendations</h2>
-          </div>
-          <ul className="divide-y">
-            {recommendations.map((r, i) => (
-              <li key={i} className="px-5 py-3 flex items-start gap-3 text-sm text-gray-700">
-                <span className="text-blue-600 font-bold mt-0.5">•</span>
-                {r}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <RecommendationsCard recommendations={recommendations} />
 
       {/* PDF download */}
       {pdfUrl && (

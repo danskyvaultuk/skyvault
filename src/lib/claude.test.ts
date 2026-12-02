@@ -9,7 +9,7 @@ vi.mock("@anthropic-ai/sdk", () => ({
 }));
 
 // Imported after the mock so the module picks up the mocked SDK.
-const { analyzeRoof } = await import("./claude");
+const { analyzeRoof, askAboutPhoto, PHOTO_QUESTION_PROMPT } = await import("./claude");
 
 const VALID_RESPONSE_JSON = {
   condition_score: 7,
@@ -417,5 +417,48 @@ describe("analyzeRoof — a customer's survey is instructed exactly as before (B
     expect(system).not.toContain("customer-supplied\nanswers about age");
     // The rest of the instructions, the schema included, are the customer's.
     expect(system).toContain("Return ONLY valid JSON matching this exact schema");
+  });
+});
+
+describe("askAboutPhoto (BL-089 / SPEC-038 E1)", () => {
+  beforeEach(() => {
+    mockCreate.mockReset();
+  });
+
+  const input = {
+    image: { base64: "PHOTO", mimeType: "image/jpeg" },
+    question: "Is that crack in the ridge tile or the mortar?",
+    notes: "Ridge looked loose from the ladder",
+    roofContext: { material: "slate" as const },
+    photoLabels: ["ridge" as const],
+  };
+
+  it("sends the one photo, the question, the notes, the roof answers and the photo's labels, and returns the answer", async () => {
+    mockCreate.mockResolvedValueOnce({ stop_reason: "end_turn", content: [{ type: "text", text: " In the mortar, lower left. " }] });
+    expect(await askAboutPhoto(input)).toBe("In the mortar, lower left.");
+    const request = mockCreate.mock.calls[0][0];
+    expect(request.system).toBe(PHOTO_QUESTION_PROMPT);
+    const content = request.messages[0].content;
+    expect(content.filter((b: { type: string }) => b.type === "image")).toHaveLength(1);
+    expect(content[0].source.data).toBe("PHOTO");
+    const text = content[1].text as string;
+    expect(text).toContain("<question>\nIs that crack in the ridge tile or the mortar?\n</question>");
+    expect(text).toContain("<notes>\nRidge looked loose from the ladder\n</notes>");
+    expect(text).toContain("<roof_context>");
+    expect(text).toContain("<photo_labels>\nImage 0: ridge\n</photo_labels>");
+  });
+
+  it("leaves out background that is not there, and refuses an empty answer", async () => {
+    mockCreate.mockResolvedValueOnce({ stop_reason: "end_turn", content: [{ type: "text", text: "  " }] });
+    await expect(askAboutPhoto({ ...input, notes: null, roofContext: null, photoLabels: [] })).rejects.toThrow(/empty answer/);
+    const text = mockCreate.mock.calls[0][0].messages[0].content[1].text as string;
+    expect(text).not.toContain("<notes>");
+    expect(text).not.toContain("<roof_context>");
+    expect(text).not.toContain("<photo_labels>");
+  });
+
+  it("tells the AI to answer from the photo in plain English, not JSON", () => {
+    expect(PHOTO_QUESTION_PROMPT).toMatch(/plain English/);
+    expect(PHOTO_QUESTION_PROMPT).toMatch(/Do not return JSON/);
   });
 });

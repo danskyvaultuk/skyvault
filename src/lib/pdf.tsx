@@ -6,6 +6,7 @@ import type { ReportAnalysis } from "./claude";
 import { roofContextSummaryLines, type RoofContext } from "./roofContext";
 import { customerDefectSections, type CustomerDefect } from "./defectDisplay";
 import { customerAssessmentGaps, type AssessmentGap } from "./reviewFlags";
+import { TEST_REPORT_BANNER } from "./testSurvey";
 
 // ── Styles ─────────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
@@ -149,6 +150,7 @@ export function ReportDocument({
   roofContext,
   photoRoofParts,
   isDrone,
+  isTest,
 }: {
   analysis: ReportAnalysis;
   address: string;
@@ -160,6 +162,8 @@ export function ReportDocument({
   photoRoofParts?: readonly (readonly string[])[];
   /** A drone survey's report says so (BL-088 / SPEC-035 D2). */
   isDrone?: boolean;
+  /** A test run's report is marked as one (BL-089 / SPEC-038 D2). */
+  isTest?: boolean;
 }) {
   const defects = customerDefectSections(analysis.defects, photoRoofParts ?? []);
   const assessmentGaps = customerAssessmentGaps(analysis.review_flags ?? []);
@@ -177,6 +181,12 @@ export function ReportDocument({
           </Text>
           {isDrone && <Text style={styles.subtitle}>{DRONE_REPORT_LABEL}</Text>}
         </View>
+
+        {isTest && (
+          <View style={styles.urgentBanner}>
+            <Text style={styles.urgentText}>{TEST_REPORT_BANNER}</Text>
+          </View>
+        )}
 
         {/* Urgent action banner */}
         {analysis.urgent_action_required && (
@@ -315,14 +325,15 @@ export async function renderReportPDF(
   customerNotes?: string | null,
   roofContext?: RoofContext | null,
   photoRoofParts?: readonly (readonly string[])[],
-  isDrone?: boolean
+  isDrone?: boolean,
+  isTest?: boolean
 ): Promise<Buffer> {
   const generatedAt = new Date().toLocaleDateString("en-GB", {
     day: "numeric", month: "long", year: "numeric",
   });
 
   const element = React.createElement(ReportDocument, {
-    analysis, address, postcode, generatedAt, imageBase64s, customerNotes, roofContext, photoRoofParts, isDrone,
+    analysis, address, postcode, generatedAt, imageBase64s, customerNotes, roofContext, photoRoofParts, isDrone, isTest,
   }) as unknown as React.ReactElement<import("@react-pdf/renderer").DocumentProps>;
 
   const buffer = await renderToBuffer(element);

@@ -56,6 +56,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   });
 
   if (!survey) return NextResponse.json({ error: "Survey not found" }, { status: 404 });
+  // A test survey is run from Admin → Test surveys and never gets a report (BL-089 / SPEC-038 C5).
+  if (survey.isTest) {
+    return NextResponse.json({ error: "Test surveys are run from Admin → Test surveys" }, { status: 400 });
+  }
 
   const refusal = notReady(survey, session.user.id, session.user.role);
   if (refusal) return refusal;

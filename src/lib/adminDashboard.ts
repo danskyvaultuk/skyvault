@@ -4,6 +4,7 @@
 // so the page only renders.
 import type { SurveyStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { REAL_SURVEYS } from "@/lib/testSurvey";
 import { staleAnalysisCutoff } from "@/lib/surveyState";
 import { ANALYSIS_LIMIT, analysesInWindow } from "@/lib/analysisLimit";
 import { SURVEY_CREATION_LIMIT, surveysCreatedInWindow } from "@/lib/surveyLimit";
@@ -50,20 +51,21 @@ function atLimit(groups: Grouped<"customerId">, limit: number): string[] {
   return groups.filter((g) => g._count._all >= limit).map((g) => g.customerId);
 }
 
+// Admin test surveys are never counted (BL-089 / SPEC-038 F1): every survey query carries REAL_SURVEYS.
 function countQueries(now: Date) {
   const weekAgo = new Date(now.getTime() - WEEK_MS);
   return Promise.all([
     prisma.report.count({ where: { status: "draft" } }),
     prisma.lead.count({ where: { status: "open" } }),
     prisma.survey.count({
-      where: { OR: [{ status: "failed" }, { status: "analysing", updatedAt: { lt: staleAnalysisCutoff(now) } }] },
+      where: { ...REAL_SURVEYS, OR: [{ status: "failed" }, { status: "analysing", updatedAt: { lt: staleAnalysisCutoff(now) } }] },
     }),
     prisma.report.count({ where: { rawAiResponse: { path: ["urgent_action_required"], equals: true } } }),
-    prisma.survey.count({ where: { status: "draft", images: { some: {} } } }),
+    prisma.survey.count({ where: { ...REAL_SURVEYS, status: "draft", images: { some: {} } } }),
     prisma.user.count({ where: { role: "customer", createdAt: { gte: weekAgo } } }),
-    prisma.survey.count({ where: { createdAt: { gte: weekAgo } } }),
+    prisma.survey.count({ where: { ...REAL_SURVEYS, createdAt: { gte: weekAgo } } }),
     prisma.user.count({ where: { role: "customer" } }),
-    prisma.survey.count({ where: { status: "draft", images: { none: {} } } }),
+    prisma.survey.count({ where: { ...REAL_SURVEYS, status: "draft", images: { none: {} } } }),
     prisma.report.count({ where: { status: { in: [...RELEASED] } } }),
     prisma.report.aggregate({ _avg: { conditionScore: true }, where: { status: { in: [...RELEASED] } } }),
     prisma.report.count({ where: { status: "overridden" } }),
@@ -74,17 +76,18 @@ function countQueries(now: Date) {
 function groupQueries(now: Date) {
   const weekAgo = new Date(now.getTime() - WEEK_MS);
   return Promise.all([
-    prisma.survey.groupBy({ by: ["status"], _count: { _all: true } }),
-    prisma.photoRefusal.groupBy({ by: ["reason"], where: { createdAt: { gte: weekAgo } }, _count: { _all: true } }),
+    prisma.survey.groupBy({ by: ["status"], where: REAL_SURVEYS, _count: { _all: true } }),
+    prisma.photoRefusal.groupBy({ by: ["reason"], where: { createdAt: { gte: weekAgo }, survey: REAL_SURVEYS }, _count: { _all: true } }),
     // Each limit's own counting rule, from its module, so the card cannot drift from the limit.
-    prisma.survey.groupBy({ by: ["customerId"], where: analysesInWindow(now), _count: { _all: true } }),
-    prisma.survey.groupBy({ by: ["customerId"], where: surveysCreatedInWindow(now), _count: { _all: true } }),
+    prisma.survey.groupBy({ by: ["customerId"], where: { ...REAL_SURVEYS, ...analysesInWindow(now) }, _count: { _all: true } }),
+    prisma.survey.groupBy({ by: ["customerId"], where: { ...REAL_SURVEYS, ...surveysCreatedInWindow(now) }, _count: { _all: true } }),
   ]);
 }
 
 function listQueries() {
   return Promise.all([
     prisma.survey.findMany({
+      where: REAL_SURVEYS,
       orderBy: { createdAt: "desc" },
       take: 5,
       include: {

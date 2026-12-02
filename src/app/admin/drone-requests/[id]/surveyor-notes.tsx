@@ -8,7 +8,18 @@ import { useState } from "react";
 export const SURVEYOR_NOTES_LABEL = "Surveyor's site notes";
 export const SURVEYOR_NOTES_MAX = 2000;
 
-export function SurveyorNotes({ surveyId, initial }: { surveyId: string; initial: string | null }) {
+const SURVEYOR_HINT =
+  "What you saw on site: defects, their location, anything the photos don't show well. The AI treats these as your expert observations.";
+
+type Props = {
+  surveyId: string;
+  initial: string | null;
+  /** A test survey of customer photos uses the customer's wording (BL-089 / SPEC-038 B1); the surveyor's by default. */
+  label?: string;
+  hint?: string;
+};
+
+export function SurveyorNotes({ surveyId, initial, label = SURVEYOR_NOTES_LABEL, hint = SURVEYOR_HINT }: Props) {
   const [notes, setNotes] = useState(initial ?? "");
   const [state, setState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
 
@@ -24,11 +35,8 @@ export function SurveyorNotes({ surveyId, initial }: { surveyId: string; initial
 
   return (
     <div className="bg-white border rounded-xl px-5 py-4">
-      <label htmlFor="surveyor-notes" className="block font-semibold text-gray-900">{SURVEYOR_NOTES_LABEL}</label>
-      <p className="text-sm text-gray-500 mb-2">
-        What you saw on site: defects, their location, anything the photos don&apos;t show well. The AI treats these as
-        your expert observations.
-      </p>
+      <label htmlFor="surveyor-notes" className="block font-semibold text-gray-900">{label}</label>
+      <p className="text-sm text-gray-500 mb-2">{hint}</p>
       <textarea
         id="surveyor-notes"
         rows={6}

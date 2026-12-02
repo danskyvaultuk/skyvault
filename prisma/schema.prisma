@@ -176,6 +176,8 @@ model Property {
   postcode  String
   town      String?
   type      PropertyType @default(residential)
+  // An admin's test property (BL-089 / SPEC-038): never shown to a customer.
+  isTest    Boolean      @default(false)
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
 
@@ -194,6 +196,10 @@ model Survey {
   status      SurveyStatus @default(draft)
   notes       String?      @db.Text
   roofContext Json?
+  // An admin's test survey (BL-089 / SPEC-038): run as often as wanted, never
+  // given a report, never shown to a customer or counted.
+  isTest      Boolean      @default(false)
+  testName    String?
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
@@ -204,6 +210,7 @@ model Survey {
   report   Report?
   droneJob DroneJob?
   lead     Lead?
+  testRuns TestRun[]
 
   @@index([customerId])
   @@index([propertyId])
@@ -232,8 +239,51 @@ model Image {
 
   survey     Survey @relation(fields: [surveyId], references: [id], onDelete: Cascade)
   uploadedBy User   @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+  questions  PhotoQuestion[]
 
   @@index([surveyId])
+}
+
+enum TestRunStatus {
+  running
+  complete
+  failed
+}
+
+// One analysis run of a test survey (BL-089 / SPEC-038 C1, C2): what it was
+// given, what model and instructions it used, and what came back.
+model TestRun {
+  id           String        @id @default(cuid())
+  surveyId     String
+  status       TestRunStatus @default(running)
+  model        String
+  instructions String
+  inputs       Json
+  result       Json?
+  pdfS3Key     String?
+  error        String?
+  createdAt    DateTime      @default(now())
+  completedAt  DateTime?
+
+  survey Survey @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+
+  @@index([surveyId])
+}
+
+// A question an admin asked the AI about one photo of a test survey (BL-089 / SPEC-038 E1).
+model PhotoQuestion {
+  id        String        @id @default(cuid())
+  imageId   String
+  question  String        @db.Text
+  answer    String?       @db.Text
+  model     String
+  status    TestRunStatus @default(running)
+  error     String?
+  createdAt DateTime      @default(now())
+
+  image Image @relation(fields: [imageId], references: [id], onDelete: Cascade)
+
+  @@index([imageId])
 }
 
 model Report {

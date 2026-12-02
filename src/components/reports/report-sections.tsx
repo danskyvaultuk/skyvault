@@ -67,3 +67,23 @@ export function AssessmentGapsCard({ gaps }: { gaps: AssessmentGap[] }) {
     </div>
   );
 }
+
+/** The report's recommendations; nothing when there are none. Shared with the admin's test run report (BL-089). */
+export function RecommendationsCard({ recommendations }: { recommendations: readonly string[] | null | undefined }) {
+  if (!recommendations || recommendations.length === 0) return null;
+  return (
+    <div className="bg-white border rounded-xl mb-6 overflow-hidden">
+      <div className="px-5 py-4 border-b">
+        <h2 className="font-semibold text-gray-900">Recommendations</h2>
+      </div>
+      <ul className="divide-y">
+        {recommendations.map((r, i) => (
+          <li key={i} className="px-5 py-3 flex items-start gap-3 text-sm text-gray-700">
+            <span className="text-blue-600 font-bold mt-0.5">•</span>
+            {r}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

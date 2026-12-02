@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { REAL_PROPERTIES } from "@/lib/testSurvey";
 
 const createSchema = z.object({
   address: z.string().min(5),
@@ -15,7 +16,8 @@ export async function GET() {
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const properties = await prisma.property.findMany({
-    where: { ownerId: session.user.id },
+    // Never an admin's test property (BL-089 / SPEC-038 F1).
+    where: { ownerId: session.user.id, ...REAL_PROPERTIES },
     include: { surveys: { orderBy: { createdAt: "desc" }, take: 1 } },
     orderBy: { createdAt: "desc" },
   });
