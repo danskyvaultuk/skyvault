@@ -4,7 +4,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getPresignedReadUrl } from "@/lib/r2";
 import type { RoofContext } from "@/lib/roofContext";
-import { TEST_STYLES, comparisonRows, styleOf } from "@/lib/testSurvey";
+import { TEST_STYLES, comparisonRows, copyNote, styleOf } from "@/lib/testSurvey";
 import { analysisModel } from "@/lib/analysisModel";
 import { standardInstructions } from "@/lib/analysisInstructions";
 import { modelChoices } from "@/lib/testRunOptions";
@@ -31,6 +31,7 @@ export default async function TestSurveyPage({ params }: { params: Promise<{ id:
         },
       },
       testRuns: { orderBy: { createdAt: "desc" } },
+      copiedFrom: { select: { report: { select: { id: true } } } },
     },
   });
   if (!survey || !survey.isTest) notFound();
@@ -56,6 +57,19 @@ export default async function TestSurveyPage({ params }: { params: Promise<{ id:
           <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-purple-100 text-purple-800">TEST · {style.label}</span>
         </div>
         {address && <p className="text-gray-500">{address}</p>}
+        {survey.copiedFrom && (
+          <p className="text-sm text-gray-600 mt-1">
+            {copyNote(survey.createdAt)}
+            {survey.copiedFrom.report && (
+              <>
+                {" "}
+                <Link href={`/admin/reports/${survey.copiedFrom.report.id}`} className="text-blue-600 hover:underline">
+                  See the customer&apos;s report
+                </Link>
+              </>
+            )}
+          </p>
+        )}
       </div>
 
       <Workbench
