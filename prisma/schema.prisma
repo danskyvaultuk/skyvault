@@ -200,6 +200,9 @@ model Survey {
   // given a report, never shown to a customer or counted.
   isTest      Boolean      @default(false)
   testName    String?
+  // A test survey copied from a customer's survey (BL-089 / SPEC-040): deleted
+  // with the original.
+  copiedFromId String?
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
@@ -211,8 +214,11 @@ model Survey {
   droneJob DroneJob?
   lead     Lead?
   testRuns TestRun[]
+  copiedFrom Survey?  @relation("TestCopies", fields: [copiedFromId], references: [id], onDelete: Cascade)
+  testCopies Survey[] @relation("TestCopies")
 
   @@index([customerId])
+  @@index([copiedFromId])
   @@index([propertyId])
   @@index([status])
 }
