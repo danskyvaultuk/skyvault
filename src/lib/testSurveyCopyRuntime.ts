@@ -26,7 +26,8 @@ export function buildTestSurveyCopy(): TestSurveyCopy {
     createCopy: async ({ adminId, name, address, postcode, type, notes, roofContext, copiedFromId }) => {
       const property = await prisma.property.create({
         data: {
-          ownerId: adminId, address, postcode, isTest: true,
+          // Both the property and the survey are linked to the original, so deleting it deletes the whole copy (D3).
+          ownerId: adminId, address, postcode, isTest: true, copiedFromSurveyId: copiedFromId,
           surveys: {
             create: { customerId: adminId, type, isTest: true, testName: name, notes, roofContext: roofContext ?? undefined, copiedFromId },
           },

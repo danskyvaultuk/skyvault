@@ -178,14 +178,19 @@ model Property {
   type      PropertyType @default(residential)
   // An admin's test property (BL-089 / SPEC-038): never shown to a customer.
   isTest    Boolean      @default(false)
+  // A copy's test property (BL-089 / SPEC-040 D3): deleted with the original
+  // survey, taking the copy's survey, photos and runs with it.
+  copiedFromSurveyId String?
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
 
-  owner   User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  surveys Survey[]
+  owner      User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  surveys    Survey[]
+  copiedFrom Survey?  @relation("TestCopyProperties", fields: [copiedFromSurveyId], references: [id], onDelete: Cascade)
 
   @@index([postcode])
   @@index([ownerId])
+  @@index([copiedFromSurveyId])
 }
 
 model Survey {
@@ -216,6 +221,7 @@ model Survey {
   testRuns TestRun[]
   copiedFrom Survey?  @relation("TestCopies", fields: [copiedFromId], references: [id], onDelete: Cascade)
   testCopies Survey[] @relation("TestCopies")
+  testCopyProperties Property[] @relation("TestCopyProperties")
 
   @@index([customerId])
   @@index([copiedFromId])
