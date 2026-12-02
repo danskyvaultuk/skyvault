@@ -258,6 +258,8 @@ model TestRun {
   status       TestRunStatus @default(running)
   model        String
   instructions String
+  /// A run's edited instructions; null means the standard ones (BL-089 / SPEC-039).
+  customInstructions String?
   inputs       Json
   result       Json?
   pdfS3Key     String?

@@ -73,7 +73,7 @@ const RESULT = {
 
 function run(id: string, minute: number, inputs: object, extra: Partial<StoredRun> = {}): StoredRun {
   return {
-    id, status: "complete", model: "claude-opus-5-5", inputs, result: RESULT, error: null,
+    id, status: "complete", model: "claude-opus-5-5", customInstructions: null, inputs, result: RESULT, error: null,
     createdAt: new Date(`2026-12-02T10:${String(minute).padStart(2, "0")}:00Z`), ...extra,
   };
 }
@@ -89,8 +89,8 @@ describe("comparing runs (SPEC-038 D1)", () => {
     ]);
     expect(rows.map((r) => r.id)).toEqual(["r3", "r2", "r1"]);
     expect(rows[2].differed).toBeNull();
-    expect(rows[1].differed).toEqual({ notes: false, labels: false, roofAnswers: false });
-    expect(rows[0].differed).toEqual({ notes: true, labels: true, roofAnswers: false });
+    expect(rows[1].differed).toEqual({ model: false, instructions: false, notes: false, labels: false, roofAnswers: false });
+    expect(rows[0].differed).toEqual({ model: false, instructions: false, notes: true, labels: true, roofAnswers: false });
     expect(rows[0].result?.condition_score).toBe(6);
     expect(rows[1].result).toBeNull();
     expect(rows[1].error).toBe("Claude declined");
@@ -98,14 +98,45 @@ describe("comparing runs (SPEC-038 D1)", () => {
 
   it("says in plain words what changed", () => {
     expect(differedLabel(null)).toBe("First run");
-    expect(differedLabel({ notes: false, labels: false, roofAnswers: false })).toBe("Same as the run before");
-    expect(differedLabel({ notes: true, labels: false, roofAnswers: false })).toBe("Notes changed");
-    expect(differedLabel({ notes: true, labels: true, roofAnswers: true })).toBe("Notes, labels and roof answers changed");
+    const none = { model: false, instructions: false, notes: false, labels: false, roofAnswers: false };
+    expect(differedLabel(none)).toBe("Same as the run before");
+    expect(differedLabel({ ...none, notes: true })).toBe("Notes changed");
+    expect(differedLabel({ ...none, notes: true, labels: true, roofAnswers: true })).toBe("Notes, labels and roof answers changed");
   });
 
   it("reads a stored result safely", () => {
     expect(storedRunResult(RESULT)?.defects[0].severity).toBe("high");
     expect(storedRunResult({ condition_score: "high" })).toBeNull();
     expect(storedRunResult(null)).toBeNull();
+  });
+});
+
+describe("comparing models and instructions (SPEC-039 C2, C4)", () => {
+  it("names a changed model and changed instructions: standard to edited, one text to another, and back", () => {
+    const rows = comparisonRows([
+      run("r1", 1, base),
+      run("r2", 2, base, { model: "claude-haiku-5-5" }),
+      run("r3", 3, base, { model: "claude-haiku-5-5", customInstructions: "Edited A" }),
+      run("r4", 4, base, { model: "claude-haiku-5-5", customInstructions: "Edited B" }),
+      run("r5", 5, base, { model: "claude-opus-5-5", customInstructions: null }),
+    ]).reverse();
+    expect(rows.map((r) => differedLabel(r.differed))).toEqual([
+      "First run",
+      "Model changed",
+      "Instructions changed",
+      "Instructions changed",
+      "Model and instructions changed",
+    ]);
+    expect(rows[2].customInstructions).toBe("Edited A");
+  });
+
+  it("reads a stage 1 run, with no kept text, as standard instructions", () => {
+    const [row] = comparisonRows([run("r1", 1, base)]);
+    expect(row.customInstructions).toBeNull();
+  });
+
+  it("puts the model and instructions first in the plain words", () => {
+    const all = { model: true, instructions: true, notes: true, labels: true, roofAnswers: true };
+    expect(differedLabel(all)).toBe("Model, instructions, notes, labels and roof answers changed");
   });
 });

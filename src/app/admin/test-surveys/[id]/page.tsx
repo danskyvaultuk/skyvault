@@ -5,6 +5,9 @@ import { prisma } from "@/lib/prisma";
 import { getPresignedReadUrl } from "@/lib/r2";
 import type { RoofContext } from "@/lib/roofContext";
 import { TEST_STYLES, comparisonRows, styleOf } from "@/lib/testSurvey";
+import { analysisModel } from "@/lib/analysisModel";
+import { standardInstructions } from "@/lib/analysisInstructions";
+import { modelChoices } from "@/lib/testRunOptions";
 import { Workbench } from "./workbench";
 import { RunComparison } from "./run-comparison";
 import { PhotoQuestions } from "./photo-questions";
@@ -64,6 +67,8 @@ export default async function TestSurveyPage({ params }: { params: Promise<{ id:
         notes={survey.notes}
         running={running}
         waiting={running || asking}
+        modelChoices={modelChoices(analysisModel({ SKYVAULT_ANALYSIS_MODEL: process.env.SKYVAULT_ANALYSIS_MODEL }))}
+        standardInstructions={standardInstructions(style.instructions)}
       />
 
       <RunComparison rows={comparisonRows(survey.testRuns)} surveyId={survey.id} pdfUrls={pdfUrls} />

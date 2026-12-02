@@ -10,6 +10,7 @@ vi.mock("@anthropic-ai/sdk", () => ({
 
 // Imported after the mock so the module picks up the mocked SDK.
 const { analyzeRoof, askAboutPhoto, PHOTO_QUESTION_PROMPT } = await import("./claude");
+const { SYSTEM_PROMPT, DRONE_SYSTEM_PROMPT } = await import("./analysisInstructions");
 
 const VALID_RESPONSE_JSON = {
   condition_score: 7,
@@ -460,5 +461,56 @@ describe("askAboutPhoto (BL-089 / SPEC-038 E1)", () => {
   it("tells the AI to answer from the photo in plain English, not JSON", () => {
     expect(PHOTO_QUESTION_PROMPT).toMatch(/plain English/);
     expect(PHOTO_QUESTION_PROMPT).toMatch(/Do not return JSON/);
+  });
+});
+
+describe("analyzeRoof — a test run's model and instructions (BL-089 / SPEC-039 A3, B2, B4, D1)", () => {
+  const ORIGINAL_ENV = process.env.SKYVAULT_ANALYSIS_MODEL;
+  afterEach(() => {
+    if (ORIGINAL_ENV === undefined) delete process.env.SKYVAULT_ANALYSIS_MODEL;
+    else process.env.SKYVAULT_ANALYSIS_MODEL = ORIGINAL_ENV;
+  });
+
+  it("sends the given model, shaped for that model, and the given instructions", async () => {
+    mockClaudeReturns(VALID_RESPONSE_JSON);
+    await analyzeRoof(["base64img"], ["image/jpeg"], undefined, null, null, "customer", {
+      model: "claude-haiku-5-5",
+      instructions: "Edited instructions for this run",
+    });
+    const call = mockCreate.mock.calls[0][0];
+    expect(call.model).toBe("claude-haiku-5-5");
+    expect(call.output_config).toEqual({ effort: "high" });
+    expect(call.system).toBe("Edited instructions for this run");
+  });
+
+  it("still refuses an answer that does not match the schema when the instructions were edited", async () => {
+    mockClaudeReturns({ condition_score: 7 });
+    await expect(
+      analyzeRoof(["base64img"], ["image/jpeg"], undefined, null, null, "customer", { instructions: "Reply briefly" })
+    ).rejects.toThrow(/failed validation/);
+  });
+
+  it("still applies the safety caps when the model was chosen", async () => {
+    mockClaudeReturns({
+      ...VALID_RESPONSE_JSON,
+      condition_score: 9,
+      defects: [{ ...VALID_RESPONSE_JSON.defects[0], type: "missing_tiles", severity: "critical", priority: "urgent", category: "functional" }],
+    });
+    const result = await analyzeRoof(["base64img"], ["image/jpeg"], undefined, null, null, "customer", { model: "claude-sonnet-5-5" });
+    expect(result.condition_score).toBeLessThan(9);
+    expect(result.ai_condition_score).toBe(9);
+  });
+
+  it("with nothing given, sends the model setting and the standard instructions, for customer and surveyor notes alike", async () => {
+    process.env.SKYVAULT_ANALYSIS_MODEL = "claude-opus-5-5";
+    mockClaudeReturns(VALID_RESPONSE_JSON);
+    mockClaudeReturns(VALID_RESPONSE_JSON);
+    await analyzeRoof(["base64img"], ["image/jpeg"], "notes", null, null, "customer");
+    await analyzeRoof(["base64img"], ["image/jpeg"], "notes", null, null, "surveyor");
+    const [customer, surveyor] = mockCreate.mock.calls.map((c) => c[0]);
+    expect(customer.model).toBe("claude-opus-5-5");
+    expect(customer.system).toBe(SYSTEM_PROMPT);
+    expect(surveyor.model).toBe("claude-opus-5-5");
+    expect(surveyor.system).toBe(DRONE_SYSTEM_PROMPT);
   });
 });
