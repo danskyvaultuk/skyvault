@@ -5,7 +5,6 @@ import { prisma } from "@/lib/prisma";
 import { askAboutPhoto } from "@/lib/claude";
 import { fetchSurveyPhotos } from "@/lib/surveyImages";
 import { analysisModel } from "@/lib/analysisModel";
-import { reportError } from "@/lib/monitoring";
 import { PhotoQuestionService } from "@/lib/photoQuestion";
 
 export function buildPhotoQuestionService(): PhotoQuestionService {
@@ -29,6 +28,7 @@ export function buildPhotoQuestionService(): PhotoQuestionService {
     ask: askAboutPhoto,
     model: () => analysisModel({ SKYVAULT_ANALYSIS_MODEL: process.env.SKYVAULT_ANALYSIS_MODEL }),
     background: (work) => waitUntil(work),
-    reportFailure: (err, photoId) => reportError(err, { what: "photo-question-failed", photoId }),
+    // Logged only: a test survey alerts no one; the workbench shows the failure.
+    logFailure: (err, photoId) => console.error("[photo-question-failed]", { photoId }, err),
   });
 }

@@ -41,7 +41,7 @@ beforeEach(() => {
     background: vi.fn((work: Promise<void>) => {
       pending.push(work);
     }),
-    reportFailure: vi.fn(),
+    logFailure: vi.fn(),
     now: vi.fn(() => NOW),
   };
 });
@@ -115,7 +115,7 @@ describe("processing a run (SPEC-038 C2, C3)", () => {
     await settle();
     expect(deps.failRun).toHaveBeenCalledWith("run-1", "Claude declined to analyse these photos (refusal)");
     expect(deps.completeRun).not.toHaveBeenCalled();
-    expect(deps.reportFailure).toHaveBeenCalledWith(expect.any(Error), "survey-1");
+    expect(deps.logFailure).toHaveBeenCalledWith(expect.any(Error), "survey-1");
   });
 
   it("C3: the service has no way to make a report, change the survey's status or send an email", () => {

@@ -23,7 +23,7 @@ beforeEach(() => {
     background: vi.fn((work: Promise<void>) => {
       pending.push(work);
     }),
-    reportFailure: vi.fn(),
+    logFailure: vi.fn(),
   };
 });
 
@@ -70,7 +70,7 @@ describe("refusals (SPEC-038 E2)", () => {
   });
 
   it("has no way to change a run or a report", () => {
-    // Its only writes are to the question itself (reportFailure sends an error to monitoring).
+    // Its only writes are to the question itself.
     const writes = Object.keys(deps).filter((n) => /^(create|update|answer|fail|complete|delete)/.test(n));
     expect(writes.sort()).toEqual(["answerQuestion", "createQuestion", "failQuestion"]);
   });

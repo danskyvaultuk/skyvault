@@ -52,7 +52,8 @@ export function buildTestRunService(): TestRunService {
     upload: uploadBuffer,
     model: currentModel,
     background: (work) => waitUntil(work),
-    reportFailure: (err, surveyId) => reportError(err, { what: "test-run-failed", surveyId }),
+    // Logged only: a test run alerts no one (SPEC-038 C3); the workbench shows the failure.
+    logFailure: (err, surveyId) => console.error("[test-run-failed]", { surveyId }, err),
     now: () => new Date(),
   });
 }

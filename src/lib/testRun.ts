@@ -60,7 +60,8 @@ export type TestRunDeps = {
   model(): string;
   /** Keeps the work going after the request is answered (waitUntil on Vercel). */
   background(work: Promise<void>): void;
-  reportFailure(err: unknown, surveyId: string): void;
+  /** Logs a failed run for the admin; never an alert or error report (SPEC-038 C3): the workbench shows it. */
+  logFailure(err: unknown, surveyId: string): void;
   now(): Date;
 };
 
@@ -124,7 +125,7 @@ export class TestRunService {
       await this.deps.upload(pdfS3Key, pdf, "application/pdf");
       await this.deps.completeRun(runId, { result: analysis, pdfS3Key });
     } catch (err) {
-      this.deps.reportFailure(err, survey.id);
+      this.deps.logFailure(err, survey.id);
       await this.deps.failRun(runId, failureReason(err)).catch(() => undefined);
     }
   }

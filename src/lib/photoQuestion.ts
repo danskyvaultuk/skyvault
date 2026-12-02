@@ -35,7 +35,8 @@ export type PhotoQuestionDeps = {
   ask(input: PhotoQuestionInput): Promise<string>;
   model(): string;
   background(work: Promise<void>): void;
-  reportFailure(err: unknown, photoId: string): void;
+  /** Logs a failed answer for the admin; never an alert: the workbench shows it. */
+  logFailure(err: unknown, photoId: string): void;
 };
 
 export type AskResult =
@@ -75,7 +76,7 @@ export class PhotoQuestionService {
       });
       await this.deps.answerQuestion(questionId, answer);
     } catch (err) {
-      this.deps.reportFailure(err, photo.id);
+      this.deps.logFailure(err, photo.id);
       await this.deps.failQuestion(questionId, failureReason(err)).catch(() => undefined);
     }
   }
