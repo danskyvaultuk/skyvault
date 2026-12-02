@@ -3,7 +3,7 @@
 // and the notes; never the customer's name, address, report or file names. The
 // original is only read: its stored photos are copied from, never changed.
 import type { Aspect, ImageValidationStatus, RoofPart, SurveyType } from "@prisma/client";
-import { RoofContextSchema, type RoofContext } from "@/lib/roofContext";
+import { storedRoofContext, type RoofContext } from "@/lib/roofContext";
 
 type Admin = { id: string; role: string };
 
@@ -40,12 +40,6 @@ export type NewCopy = {
   copiedFromId: string;
 };
 
-/** The original's roof answers, read back with their schema; null when there are none or they do not parse. */
-export function copiedRoofContext(stored: unknown): RoofContext | null {
-  if (stored === null || stored === undefined) return null;
-  const parsed = RoofContextSchema.safeParse(stored);
-  return parsed.success ? parsed.data : null;
-}
 
 export type CopiedPhoto = Omit<PhotoToCopy, "s3Key"> & { s3Key: string; uploadedById: string };
 
@@ -93,7 +87,7 @@ export class TestSurveyCopy {
       postcode: "",
       type: original.type,
       notes: original.notes,
-      roofContext: copiedRoofContext(original.roofContext),
+      roofContext: storedRoofContext(original.roofContext),
       copiedFromId: original.id,
     });
     const stored: string[] = [];

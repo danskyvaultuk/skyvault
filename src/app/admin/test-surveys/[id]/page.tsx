@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getPresignedReadUrl } from "@/lib/r2";
-import type { RoofContext } from "@/lib/roofContext";
+import { storedRoofContext } from "@/lib/roofContext";
 import { TEST_STYLES, comparisonRows, copyNote, styleOf } from "@/lib/testSurvey";
 import { analysisModel } from "@/lib/analysisModel";
 import { standardInstructions } from "@/lib/analysisInstructions";
@@ -77,7 +77,7 @@ export default async function TestSurveyPage({ params }: { params: Promise<{ id:
         surveyType={survey.type}
         postcode={survey.property.postcode}
         photos={survey.images.map((img, i) => ({ id: img.id, url: thumbs[i], roofParts: img.roofParts, aspect: img.aspect }))}
-        roofContext={survey.roofContext as RoofContext | null}
+        roofContext={storedRoofContext(survey.roofContext)}
         notes={survey.notes}
         running={running}
         waiting={running || asking}

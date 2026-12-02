@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
-import { TestSurveyCopy, copiedRoofContext, copyName, type SurveyToCopy, type TestSurveyCopyDeps } from "./testSurveyCopy";
+import { storedRoofContext } from "./roofContext";
+import { TestSurveyCopy, copyName, type SurveyToCopy, type TestSurveyCopyDeps } from "./testSurveyCopy";
 
 // Copying a customer's survey into a test survey (BL-089 / SPEC-040 A2–A5, B1).
 const NOW = new Date("2026-12-02T15:00:00Z");
@@ -121,9 +122,9 @@ describe("the original untouched (SPEC-040 B1)", () => {
 
 describe("the roof answers read back (SPEC-040 invariant)", () => {
   it("copies roof answers that match their schema, and none when they do not", () => {
-    expect(copiedRoofContext({ material: "tile", slopeCount: 2 })).toEqual({ material: "tile", slopeCount: 2 });
-    expect(copiedRoofContext({ material: "thatch" })).toBeNull();
-    expect(copiedRoofContext(null)).toBeNull();
+    expect(storedRoofContext({ material: "tile", slopeCount: 2 })).toEqual({ material: "tile", slopeCount: 2 });
+    expect(storedRoofContext({ material: "thatch" })).toBeNull();
+    expect(storedRoofContext(null)).toBeNull();
   });
 });
 
