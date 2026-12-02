@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { CHECKLIST, checklistStatus, checklistSummary, missingLabels } from "./photoChecklist";
+import { CHECKLIST, DRONE_CHECKLIST, checklistStatus, checklistSummary, missingLabels } from "./photoChecklist";
 
 const photo = (...roofParts: string[]) => ({ roofParts });
 
@@ -98,5 +98,45 @@ describe("side slopes and other roof parts (BL-076 / SPEC-023)", () => {
     expect(stateOf("secondary_roofs", [photo("side")])).toBe("missing");
     expect(stateOf("secondary_roofs", [], ["secondary_roofs"])).toBe("not-applicable");
     expect(missingLabels(checklistStatus([], []))).toContain("Flat roofs, dormers, bays and porches");
+  });
+});
+
+describe("DRONE_CHECKLIST (BL-088 / SPEC-037 Part A)", () => {
+  const drone = (photos: { roofParts: string[] }[], na: Parameters<typeof checklistStatus>[1] = []) =>
+    Object.fromEntries(checklistStatus(photos, na, DRONE_CHECKLIST).map((s) => [s.item.label, s.state]));
+
+  it("A1: lists the eight drone shots in order with the roof parts their photos are labelled with", () => {
+    expect(DRONE_CHECKLIST.map((i) => [i.label, i.roofParts])).toEqual([
+      ["Whole roof from above", ["overview"]],
+      ["Front slope", ["front"]],
+      ["Rear slope", ["back"]],
+      ["Side slopes", ["side"]],
+      ["Ridge", ["ridge"]],
+      ["Chimney and flashings", ["chimney", "flashing"]],
+      ["Gutters and valleys", ["gutter", "valley"]],
+      ["Flat roofs, dormers, bays and porches", ["secondary_roof"]],
+    ]);
+    for (const item of DRONE_CHECKLIST) expect(item.hint.length).toBeGreaterThan(0);
+    // Worded for a pilot, not for a customer with a phone.
+    expect(DRONE_CHECKLIST[0].hint).toMatch(/directly above/i);
+  });
+
+  it("A2: an overview photo covers the whole-roof shot, and a valley photo alone covers gutters and valleys", () => {
+    const state = drone([photo("overview"), photo("valley")]);
+    expect(state["Whole roof from above"]).toBe("done");
+    expect(state["Gutters and valleys"]).toBe("done");
+    expect(state["Ridge"]).toBe("missing");
+  });
+
+  it("A2: an uncovered item marked not applicable is not applicable, and the summary counts eight", () => {
+    const status = checklistStatus([photo("overview")], ["side_slopes"], DRONE_CHECKLIST);
+    expect(status.find((s) => s.item.id === "side_slopes")!.state).toBe("not-applicable");
+    expect(checklistSummary(status)).toMatch(/^2 of 8 done — missing: front slope, /);
+  });
+
+  it("A3: the customer's checklist still has its seven items, and is the default", () => {
+    expect(CHECKLIST).toHaveLength(7);
+    expect(checklistStatus([], [])).toHaveLength(7);
+    expect(CHECKLIST.map((i) => i.label)).not.toContain("Whole roof from above");
   });
 });

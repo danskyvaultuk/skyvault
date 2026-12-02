@@ -1,11 +1,13 @@
 "use client";
 
 // The owner's work on one drone request (BL-088 / SPEC-035 C3, SPEC-036 A1):
-// upload and label the drone photos, answer the roof questions, write the
-// site notes, run the analysis, or cancel the request.
+// upload the drone photos shot by shot against the drone checklist (SPEC-037),
+// label them, answer the roof questions, write the site notes, run the
+// analysis, or cancel the request. The checklist guides; it never blocks.
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ImageUploader } from "@/components/surveys/image-uploader";
+import { PhotoChecklist } from "@/components/surveys/photo-checklist";
+import { DRONE_CHECKLIST, checklistStatus, type ChecklistId } from "@/lib/photoChecklist";
 import { photoLimitsFor } from "@/lib/photoLimits";
 import type { SavedPhotoRemoval } from "@/lib/photoRemoval";
 import { PhotoTagGrid, type TaggablePhoto } from "@/components/surveys/photo-tag-grid";
@@ -32,6 +34,10 @@ export function DroneRequestActions({ surveyId, postcode, photos, roofContext, n
   const router = useRouter();
   const [busy, setBusy] = useState<"analyse" | "cancel" | null>(null);
   const [message, setMessage] = useState("");
+  // Items the surveyor says this roof does not have. Kept for this visit only, as on the customer's page.
+  const [notApplicable, setNotApplicable] = useState<ChecklistId[]>([]);
+  const toggleNotApplicable = (id: ChecklistId) =>
+    setNotApplicable((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]));
   const refresh = () => router.refresh();
   const removal: SavedPhotoRemoval | undefined = canWork ? { savedPhotoIds: new Set(photos.map((p) => p.id)), onRemoved: refresh } : undefined;
 
@@ -62,7 +68,15 @@ export function DroneRequestActions({ surveyId, postcode, photos, roofContext, n
       {canWork ? (
         <>
           <PhotoTagGrid photos={photos} removal={{ onRemoved: refresh }} />
-          <ImageUploader surveyId={surveyId} onUploadComplete={refresh} removal={removal} limits={photoLimitsFor("drone_capture")} />
+          <PhotoChecklist
+            surveyId={surveyId}
+            status={checklistStatus(photos, notApplicable, DRONE_CHECKLIST)}
+            onToggleNotApplicable={toggleNotApplicable}
+            onUploadComplete={refresh}
+            removal={removal}
+            limits={photoLimitsFor("drone_capture")}
+            audience="surveyor"
+          />
           <RoofContextCard surveyId={surveyId} postcode={postcode} initial={roofContext} />
           <SurveyorNotes surveyId={surveyId} initial={notes} />
         </>
