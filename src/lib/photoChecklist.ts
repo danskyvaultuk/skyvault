@@ -5,7 +5,9 @@
 import type { RoofPart } from "@/lib/photoTag";
 
 export type ChecklistItem = {
-  id: "ridge" | "front_slope" | "rear_slope" | "gutters" | "chimney_flashings" | "side_slopes" | "secondary_roofs";
+  id:
+    | "ridge" | "front_slope" | "rear_slope" | "gutters" | "chimney_flashings" | "side_slopes" | "secondary_roofs"
+    | "overview" | "gutters_valleys";
   label: string;
   hint: string;
   roofParts: readonly RoofPart[];
@@ -38,6 +40,39 @@ export const CHECKLIST: readonly ChecklistItem[] = [
   },
 ];
 
+// The drone pilot's checklist (BL-088 / SPEC-037): the same rule as the
+// customer's, worded for a drone survey, with an overhead shot and valleys.
+export const DRONE_CHECKLIST: readonly ChecklistItem[] = [
+  { id: "overview", label: "Whole roof from above", hint: "Fly directly above the roof so every slope is in one shot.", roofParts: ["overview"] },
+  { id: "front_slope", label: "Front slope", hint: "Square on to the front slope, the whole slope in frame.", roofParts: ["front"] },
+  { id: "rear_slope", label: "Rear slope", hint: "Square on to the rear slope, the whole slope in frame.", roofParts: ["back"] },
+  {
+    id: "side_slopes",
+    label: "Side slopes",
+    hint: "Each hipped side, square on. Mark not applicable for a gable or mid-terrace roof.",
+    roofParts: ["side"],
+  },
+  { id: "ridge", label: "Ridge", hint: "Low along the ridge, close enough to see the tiles and mortar.", roofParts: ["ridge"] },
+  {
+    id: "chimney_flashings",
+    label: "Chimney and flashings",
+    hint: "Each face of the chimney, its pots and flashing, and any flashing against walls.",
+    roofParts: ["chimney", "flashing"],
+  },
+  {
+    id: "gutters_valleys",
+    label: "Gutters and valleys",
+    hint: "Along the gutters and downpipes, and down each valley, looking for blockages and split lead.",
+    roofParts: ["gutter", "valley"],
+  },
+  {
+    id: "secondary_roofs",
+    label: "Flat roofs, dormers, bays and porches",
+    hint: "Any flat roof, dormer, bay or porch roof. Mark not applicable if there are none.",
+    roofParts: ["secondary_roof"],
+  },
+];
+
 export type ChecklistId = ChecklistItem["id"];
 export type ChecklistState = "done" | "not-applicable" | "missing";
 export type ChecklistItemStatus = { item: ChecklistItem; state: ChecklistState };
@@ -46,10 +81,11 @@ type LabelledPhoto = { roofParts: readonly string[] };
 
 export function checklistStatus(
   photos: readonly LabelledPhoto[],
-  notApplicable: readonly ChecklistId[]
+  notApplicable: readonly ChecklistId[],
+  items: readonly ChecklistItem[] = CHECKLIST
 ): ChecklistItemStatus[] {
   const covered = new Set(photos.flatMap((p) => p.roofParts));
-  return CHECKLIST.map((item) => {
+  return items.map((item) => {
     if (item.roofParts.some((part) => covered.has(part))) return { item, state: "done" };
     return { item, state: notApplicable.includes(item.id) ? "not-applicable" : "missing" };
   });
